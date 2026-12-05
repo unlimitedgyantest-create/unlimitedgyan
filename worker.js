@@ -334,3 +334,184 @@ export default {
     });
   }
 };
+const PROJECT_ID = "unlimited-gyan1";
+const ALLOWED_PUBLIC_PREFIX = "artifacts/unlimited-gyan-secure-app/public/data/";
+const GITHUB_SITE_ORIGIN = "https://unlimitedgyantest-create.github.io/unlimitedgyan";
+
+const RAM_CACHE = new Map();
+let keyRoundRobin = 0;
+
+function corsHeaders(origin, extra) {
+  return Object.assign({
+    "Access-Control-Allow-Origin": origin || "*",
+    "Vary": "Origin",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-UG-Client, x-goog-api-key"
+  }, extra || {});
+}
+
+function getAllGeminiKeys(env) {
+  const keys = [];
+  const add = (raw) => {
+    if (!raw) return;
+    String(raw).split(/[\s,;]+/).forEach((k) => {
+      const c = k.trim();
+      if (c.length > 12 && keys.indexOf(c) === -1) keys.push(c);
+    });
+  };
+  if (env) {
+    add(env.GEMINI_API_KEY);
+    add(env.GEMINI_API_KEY_2);
+    add(env.GEMINI_API_KEY_3);
+    add(env.GEMINI_API_KEYS);
+  }
+  return keys;
+}
+
+async function handleFirestoreEdgeProxy(url, origin) {
+  const docPath = url.pathname.replace(/^\/fs\//, "").replace(/^\/+/, "");
+  if (!docPath || docPath.indexOf(ALLOWED_PUBLIC_PREFIX) !== 0 || docPath.indexOf("..") !== -1) {
+    return new Response(JSON.stringify({ error: "Public path only" }), {
+      status: 403,
+      headers: corsHeaders(origin, { "Content-Type": "application/json" })
+    });
+  }
+
+  const bypass = url.searchParams.has("fresh") || url.searchParams.has("nocache");
+  const ttlSec = docPath.indexOf("chunk_") !== -1 ? 300 : 30;
+  const cleanSearch = new URLSearchParams(url.searchParams);
+  const clientApiKey = cleanSearch.get("key") || "";
+  cleanSearch.delete("fresh");
+  cleanSearch.delete("nocache");
+  const cacheKey = docPath + "?" + cleanSearch.toString();
+
+  if (!bypass) {
+    const hit = RAM_CACHE.get(cacheKey);
+    if (hit && Date.now() < hit.exp) {
+      return new Response(hit.body, {
+        status: hit.status,
+        headers: corsHeaders(origin, { "Content-Type": "application/json; charset=utf-8" })
+      });
+    }
+  }
+
+  const upUrl = new URL(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${docPath}`);
+  cleanSearch.forEach((v, k) => upUrl.searchParams.set(k, v));
+  if (clientApiKey) upUrl.searchParams.set("key", clientApiKey);
+
+  const up = await fetch(upUrl.toString(), { method: "GET" });
+  const bodyText = await up.text();
+  if ((up.ok || up.status === 404) && bodyText.length < 900 * 1024) {
+    if (RAM_CACHE.size > 150) RAM_CACHE.clear();
+    RAM_CACHE.set(cacheKey, { body: bodyText, status: up.status, exp: Date.now() + ttlSec * 1000 });
+  }
+
+  return new Response(bodyText, {
+    status: up.status,
+    headers: corsHeaders(origin, { "Content-Type": "application/json; charset=utf-8" })
+  });
+}
+
+async function handleGeminiProxy(request, env, url, origin) {
+  const keys = getAllGeminiKeys(env);
+  if (!keys.length) {
+    return new Response(JSON.stringify({ error: "GEMINI_API_KEY secret missing in Cloudflare Worker" }), {
+      status: 500,
+      headers: corsHeaders(origin, { "Content-Type": "application/json" })
+    });
+  }
+
+  const isStream = url.pathname.endsWith("/stream") || url.searchParams.get("stream") === "1";
+  const rawBody = await request.text();
+  const body = JSON.parse(rawBody);
+  const model = encodeURIComponent((body && body.model) || "gemini-3.5-flash-lite");
+  const payload = (body && body.payload) ? body.payload : body;
+  const payloadStr = JSON.stringify(payload);
+
+  const googleUrl = isStream
+    ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+  const startIdx = (keyRoundRobin++) % keys.length;
+  let lastResp = null;
+
+  for (let i = 0; i < keys.length; i++) {
+    const activeKey = keys[(startIdx + i) % keys.length];
+    const up = await fetch(googleUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": activeKey },
+      body: payloadStr
+    });
+    if ((up.status === 429 || up.status === 503) && i < keys.length - 1) {
+      lastResp = up;
+      continue;
+    }
+    if (isStream) {
+      return new Response(up.body, {
+        status: up.status,
+        headers: corsHeaders(origin, {
+          "Content-Type": up.headers.get("Content-Type") || "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache"
+        })
+      });
+    }
+    return new Response(await up.text(), {
+      status: up.status,
+      headers: corsHeaders(origin, { "Content-Type": "application/json; charset=utf-8" })
+    });
+  }
+
+  return new Response(lastResp ? await lastResp.text() : JSON.stringify({ error: "All Gemini keys busy" }), {
+    status: lastResp ? lastResp.status : 429,
+    headers: corsHeaders(origin, { "Content-Type": "application/json; charset=utf-8" })
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("Origin") || "";
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    }
+    if (request.method === "GET" && url.pathname.startsWith("/fs/")) {
+      return handleFirestoreEdgeProxy(url, origin);
+    }
+    if (request.method === "GET" && (url.pathname === "/health" || url.pathname === "/api/health")) {
+      const keys = getAllGeminiKeys(env);
+      return new Response(JSON.stringify({
+        ok: true,
+        apiKeySet: keys.length > 0 ? "YES (Ready)" : "NO (Cloudflare में GEMINI_API_KEY जोड़ें)"
+      }, null, 2), {
+        status: 200,
+        headers: corsHeaders(origin, { "Content-Type": "application/json; charset=utf-8" })
+      });
+    }
+    if (request.method === "POST") {
+      try {
+        return await handleGeminiProxy(request, env, url, origin);
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String(err && err.message ? err.message : err) }), {
+          status: 500,
+          headers: corsHeaders(origin, { "Content-Type": "application/json" })
+        });
+      }
+    }
+    if (request.method === "GET") {
+      if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
+        const assetResp = await env.ASSETS.fetch(request);
+        if (assetResp && assetResp.status !== 404) return assetResp;
+      }
+      const targetPath = (url.pathname === "/" || url.pathname === "") ? "/index.html" : url.pathname;
+      const ghResp = await fetch(GITHUB_SITE_ORIGIN + targetPath);
+      if (ghResp.ok) {
+        return new Response(ghResp.body, {
+          status: 200,
+          headers: { "Content-Type": ghResp.headers.get("Content-Type") || "text/html; charset=utf-8" }
+        });
+      }
+    }
+    return new Response("Not Found", { status: 404 });
+  }
+};
