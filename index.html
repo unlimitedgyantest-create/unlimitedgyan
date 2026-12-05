@@ -63,7 +63,8 @@ window.addEventListener("orientationchange", applySmartAutoMode);
 <style id="ug-zero-flash-inline-css">
 html.ug-preauth-hide, html.ug-preauth-hide body { background: #020617 !important; overflow: hidden !important; }
 html.ug-preauth-hide #root { opacity: 0 !important; visibility: hidden !important; }
-@keyframes ugZeroFlashSpin { to { transform: rotate(360deg); } }
+@keyframes ugSrvRing { to { transform: rotate(360deg); } }
+@keyframes ugSrvPulse { 0%, 100% { opacity: 0.45; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.04); } }
 </style>
 <script id="ug-zero-flash-inline-boot">
 (function () {
@@ -81,22 +82,23 @@ var sRaw = localStorage.getItem("ug_device_autologin_v1_" + PROJECT_TAG) || "";
 var fbRaw = localStorage.getItem("firebase:authUser:" + (MAIN_CFG.apiKey || "") + ":[DEFAULT]") || "";
 isRem = (sRaw.indexOf("loggedIn") !== -1 && sRaw.indexOf("true") !== -1) || (fbRaw.length > 20 && fbRaw !== "null");
 } catch (e) {}
-try { document.documentElement.classList.add("ug-preauth-hide"); } catch (e) {}
+try { document.documentElement.classList.add("ug-preauth-hide"); if (isRem) document.documentElement.classList.add("ug-auth-pending"); } catch (e) {}
 if (!document.getElementById("ug-zero-flash-curtain")) {
 var el = document.createElement("div");
 el.id = "ug-zero-flash-curtain";
-el.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at top,#0f172a,#020617);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:24px;transition:opacity 0.25s ease;";
-el.innerHTML = '<div style="width:48px;height:48px;border:4px solid rgba(56,189,248,0.25);border-top-color:#34d399;border-radius:50%;animation:ugZeroFlashSpin 0.75s linear infinite;"></div><div style="font-size:19px;font-weight:900;letter-spacing:0.3px;">Unlimited Gyan Test</div><div id="ug-zero-flash-msg" style="font-size:13px;font-weight:700;color:#94a3b8;">' + (isRem ? "डिवाइस पहचाना गया — सुरक्षित ऑटो-लॉगिन हो रहा है…" : "वेबसाइट तैयार हो रही है…") + '</div>';
+el.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 38%,#0f1c36 0%,#020617 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#fff;font-family:'Inter',Arial,sans-serif;text-align:center;padding:24px;transition:opacity 0.18s ease;";
+el.innerHTML = '<div style="font-size:26px;font-weight:900;letter-spacing:0.6px;line-height:1.1;"><span style="color:#ffffff;">Unlimited </span><span style="color:#38bdf8;">Gyan</span></div><div style="position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;"><div style="position:absolute;inset:0;border-radius:50%;border:2.5px solid rgba(56,189,248,0.16);border-top-color:#38bdf8;border-right-color:rgba(56,189,248,0.55);animation:ugSrvRing 1.05s linear infinite;box-shadow:0 0 24px rgba(56,189,248,0.22);"></div><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="animation:ugSrvPulse 1.8s ease-in-out infinite;filter:drop-shadow(0 0 8px rgba(56,189,248,0.65));"><rect x="3" y="3" width="18" height="5.5" rx="1.6"></rect><rect x="3" y="9.25" width="18" height="5.5" rx="1.6"></rect><rect x="3" y="15.5" width="18" height="5.5" rx="1.6"></rect><circle cx="7" cy="5.75" r="0.9" fill="#38bdf8"></circle><circle cx="7" cy="12" r="0.9" fill="#38bdf8"></circle><circle cx="7" cy="18.25" r="0.9" fill="#38bdf8"></circle><line x1="11" y1="5.75" x2="17" y2="5.75"></line><line x1="11" y1="12" x2="17" y2="12"></line><line x1="11" y1="18.25" x2="17" y2="18.25"></line></svg></div>';
 document.documentElement.appendChild(el);
 }
 setTimeout(function () {
 if (window.__UG_CLOUD_SHIELD_MOUNTED__) return;
-try { document.documentElement.classList.remove("ug-preauth-hide"); } catch (e) {}
+try { document.documentElement.classList.remove("ug-preauth-hide"); document.documentElement.classList.remove("ug-auth-pending"); } catch (e) {}
 var c = document.getElementById("ug-zero-flash-curtain");
 if (c && c.parentNode) c.parentNode.removeChild(c);
-}, isRem ? 5500 : 3500);
+}, isRem ? 3800 : 2400);
 })();
 </script>
+
 <meta charset="UTF-8">
 <meta id="ug-viewport-meta" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -153,11 +155,14 @@ loadChainWithTimeout(["https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.p
 </head>
 <body>
 <div id="root">
-<div id="ug-cloud-loader-ui" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f172a,#1e1b4b);color:#fff;padding:24px;text-align:center;">
-<div style="width:52px;height:52px;border:4px solid rgba(56,189,248,0.25);border-top-color:#38bdf8;border-radius:50%;animation:ugSpin 0.8s linear infinite;margin-bottom:14px;"></div>
-<h2 style="margin:0;font-size:20px;font-weight:900;letter-spacing:0.4px;">Unlimited Gyan Test</h2>
-<p id="ug-boot-status" style="margin:8px 0 0 0;font-size:13px;color:#cbd5e1;font-weight:600;">Cloud से वेबसाइट लोड हो रही है…</p>
+<div id="ug-cloud-loader-ui" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(circle at 50% 38%,#0f1c36 0%,#020617 72%);color:#fff;padding:24px;text-align:center;font-family:'Inter',Arial,sans-serif;">
+<div style="font-size:26px;font-weight:900;letter-spacing:0.6px;line-height:1.1;"><span style="color:#ffffff;">Unlimited </span><span style="color:#38bdf8;">Gyan</span></div>
+<div style="position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center;">
+<div style="position:absolute;inset:0;border-radius:50%;border:2.5px solid rgba(56,189,248,0.16);border-top-color:#38bdf8;border-right-color:rgba(56,189,248,0.55);animation:ugSrvRing 1.05s linear infinite;box-shadow:0 0 24px rgba(56,189,248,0.22);"></div>
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="animation:ugSrvPulse 1.8s ease-in-out infinite;"><rect x="3" y="3" width="18" height="5.5" rx="1.6"></rect><rect x="3" y="9.25" width="18" height="5.5" rx="1.6"></rect><rect x="3" y="15.5" width="18" height="5.5" rx="1.6"></rect><circle cx="7" cy="5.75" r="0.9" fill="#38bdf8"></circle><circle cx="7" cy="12" r="0.9" fill="#38bdf8"></circle><circle cx="7" cy="18.25" r="0.9" fill="#38bdf8"></circle><line x1="11" y1="5.75" x2="17" y2="5.75"></line><line x1="11" y1="12" x2="17" y2="12"></line><line x1="11" y1="18.25" x2="17" y2="18.25"></line></svg>
 </div>
+</div>
+
 </div>
 <script>
 (function () {
@@ -168,10 +173,10 @@ var BUNDLE_COL = "cloud_code_bundle";
 var CACHE_DB_NAME = "UGT_AutoSync_DB_" + firebaseConfig.projectId;
 var CACHE_STORE = "bundles";
 var CACHE_SCHEMA = 8;
-var BUILD_SYNC_ID = "sync_1796374426596_b3_r101";
+var BUILD_SYNC_ID = "sync_1796254639717_b3_r98";
 var EXPECTED_BASE_VERSION = 3;
 var USE_CLOUD_SHIELD = true;
-var EXPECTED_SHIELD_VERSION = 151;
+var EXPECTED_SHIELD_VERSION = 80;
 var FS_BASE = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(firebaseConfig.projectId) + "/databases/(default)/documents/artifacts/" + encodeURIComponent(APP_ID) + "/public/data/" + encodeURIComponent(BUNDLE_COL) + "/";
 var params = new URLSearchParams(window.location.search);
 var targetPageId = (window.__UG_PREVIEW_PAGE_ID__ || params.get("page") || "").replace(/[^a-zA-Z0-9_]/g, "");
@@ -180,7 +185,7 @@ var skipPatches = (params.has("safe") || params.has("nopatch") || params.has("ol
 var useBackup = params.has("backup");
 window.__UG_UPDATE_ERRORS__ = [];
 window.__UG_LOADED_UPDATES__ = [];
-var EMBEDDED_LINKED_ITEMS = [];
+var EMBEDDED_LINKED_ITEMS = [{"id":"index_update_disabled","mode":"patch","targetDevice":"auto","title":"index update disabled","fileName":"index update disabled.html","version":1,"chunkCount":3,"enabled":true},{"id":"index_20update","mode":"patch","targetDevice":"auto","title":"index%20update","fileName":"index%20update.html","version":1,"chunkCount":3,"enabled":true},{"id":"admin_pdf_extractor","mode":"page","targetDevice":"mobile","title":"admin_pdf_extractor","fileName":"admin_pdf_extractor.html","version":1,"chunkCount":1,"enabled":true}];
 var MAIN_LOCK_ENABLED = true;
 var MAIN_MASTER_EMAIL = "unlimitegyantest2.0@gmail.com";
 window.__UG_PERMANENT_MAIN_LOCK__ = MAIN_LOCK_ENABLED;
