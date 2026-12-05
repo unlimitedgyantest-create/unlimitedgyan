@@ -178,10 +178,10 @@ var BUNDLE_COL = "cloud_code_bundle";
 var CACHE_DB_NAME = "UGT_AutoSync_DB_" + firebaseConfig.projectId;
 var CACHE_STORE = "bundles";
 var CACHE_SCHEMA = 8;
-var BUILD_SYNC_ID = "sync_1796446809381_b3_r101";
+var BUILD_SYNC_ID = "sync_1796450581441_b3_r101";
 var EXPECTED_BASE_VERSION = 3;
 var USE_CLOUD_SHIELD = true;
-var EXPECTED_SHIELD_VERSION = 257;
+var EXPECTED_SHIELD_VERSION = 266;
 var FS_DIRECT = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(firebaseConfig.projectId) + "/databases/(default)/documents/artifacts/" + encodeURIComponent(APP_ID) + "/public/data/" + encodeURIComponent(BUNDLE_COL) + "/";
 var FS_EDGE = "https://unlimitedgyan.unlimitedgyantest.workers.dev/fs/artifacts/" + encodeURIComponent(APP_ID) + "/public/data/" + encodeURIComponent(BUNDLE_COL) + "/";
 var FS_BASE = FS_EDGE;
@@ -558,13 +558,24 @@ if (!USE_CLOUD_SHIELD) return false;
 try {
 var cached = forceFresh ? null : await idbGet("cloud_permanent_shield_v1");
 var chosen = null;
-if (shieldDoc && typeof shieldDoc.jsCode === "string" && shieldDoc.jsCode.trim()) {
-chosen = { shieldVersion: Number(shieldDoc.shieldVersion || 1), cssText: String(shieldDoc.cssText || ""), jsCode: String(shieldDoc.jsCode || "") };
+var liveShieldVer = Number((shieldDoc && shieldDoc.shieldVersion) || 0);
+if (!forceFresh && cached && typeof cached.jsCode === "string" && cached.jsCode.trim() && (!liveShieldVer || Number(cached.shieldVersion) === liveShieldVer)) {
+chosen = cached;
+} else if (shieldDoc && shieldDoc.isChunked && Number(shieldDoc.chunkCount) > 0) {
+var rawJoined = await fetchChunks(shieldDoc.chunkPrefix || "shield_chunk_", shieldDoc.chunkCount);
+var parsedSh = JSON.parse(rawJoined);
+if (parsedSh && typeof parsedSh.jsCode === "string" && parsedSh.jsCode.trim()) {
+chosen = { shieldVersion: liveShieldVer || 1, cssText: String(parsedSh.cssText || ""), jsCode: String(parsedSh.jsCode || "") };
+await idbSet("cloud_permanent_shield_v1", chosen);
+}
+} else if (shieldDoc && typeof shieldDoc.jsCode === "string" && shieldDoc.jsCode.trim()) {
+chosen = { shieldVersion: liveShieldVer || 1, cssText: String(shieldDoc.cssText || ""), jsCode: String(shieldDoc.jsCode || "") };
 await idbSet("cloud_permanent_shield_v1", chosen);
 } else if (cached && typeof cached.jsCode === "string" && cached.jsCode.trim()) {
 chosen = cached;
 }
 if (!chosen) return false;
+window.__UG_LOADED_SHIELD_OBJ__ = chosen;
 if (chosen.cssText && !document.getElementById("ug-permanent-main-lock-css")) {
 var stEl = document.createElement("style");
 stEl.id = "ug-permanent-main-lock-css";
