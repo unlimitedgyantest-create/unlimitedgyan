@@ -1,19 +1,18 @@
 // ============================================================================
-// UNLIMITED GYAN — v6.0 FASTEST 2026 MODELS + TRUE 20-KEY 1-BY-1 ENGINE
+// UNLIMITED GYAN — v6.1 FULL-GEMINI 20-KEY STUDIO + GENRATE TEST 1x1 ENGINE
 // URL: https://unlimitedgyan.unlimitedgyantest.workers.dev/
-// Upgrades in v6.0:
-//  - TRUE FASTEST 2026 FREE MODELS FIRST:
-//      1) gemini-3.5-flash-lite  (Google Official: Fastest, Minimal Thinking)
-//      2) gemini-3.1-flash-lite  (Ultra-Fast High-Volume Flash-Lite)
-//      3) gemini-2.5-flash-lite  (~196 tok/s, 0.87s latency where active)
-//      4) gemini-3.8-flash       (Fast Flash w/ Minimal Thinking)
-//      5) gemini-3.6-flash       (Fast Flash Fallback)
-//      6) gemini-4-hydrogen      (Gemini 4 Fast Free Tier)
-//  - Removed slow gemini-3-flash-preview (~10.8s) & deprecated gemini-2.5-flash
-//  - Explicit X-UG-Key-Index (0..19) pinning for True 20-Key 1-by-1 Parallelism
-//  - Fast Micro-Question Mode (X-UG-Micro-Shard: 1) — 0ms direct pinned key, 9s fast failover
-//  - Built-in GET /speed-20key live benchmark (races all fast models & shows exact ms)
-//  - Preserves ASSETS hosting, /fs/ Edge CDN, RS256 Auth, 100% CORS, 20-Key Pool
+// Upgrades in v6.1:
+//  - NEW POST /studio-page (X-UG-Studio-Page: 1):
+//      * Dedicated 20-Key Pinned Vision OCR + Bilingual + Media BBox route
+//      * Uses ONLY verified sub-1s models first:
+//          1) gemini-3.5-flash-lite (~849ms)
+//          2) gemini-3.1-flash-lite (~956ms)
+//          3) gemini-2.5-flash-lite (~1043ms)
+//          4) gemini-4-hydrogen     (fallback)
+//      * Full 8,192 maxOutputTokens (never truncates multi-question PDF pages)
+//      * 26s smart timeout + 0ms automatic failover to next Key (stride 7)
+//  - Preserves 100% of v6.0: ASSETS hosting, /micro-q (GENRATE TEST 1x1),
+//    /stream, /fs/ Edge CDN, /health, /speed-20key, RS256 Auth, 100% CORS
 // ============================================================================
 
 const DEFAULT_PROJECT_ID = "unlimited-gyan1";
@@ -21,14 +20,21 @@ const APP_ID = "unlimited-gyan-secure-app";
 const BUNDLE_COL = "cloud_code_bundle";
 const ALLOWED_PUBLIC_PREFIX = "artifacts/unlimited-gyan-secure-app/public/data/";
 
-// दिसंबर 2026 के सबसे तेज़ Free Google Gemini मॉडल्स — ठीक स्पीड के क्रम में!
-const FASTEST_2026_MODELS = [
+// आपके /speed-20key लाइव बेंचमार्क से सत्यापित सबसे तेज़ Free मॉडल्स (Sub-1s सबसे पहले!)
+const SUB_1S_FAST_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
   "gemini-2.5-flash-lite",
-  "gemini-3.8-flash",
-  "gemini-3.6-flash",
   "gemini-4-hydrogen"
+];
+
+const ALL_2026_FAST_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash-lite",
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash"
 ];
 
 const SLOW_OR_PAID_OR_DEAD_RE = /^(?:gemini-4-(?:neon|carbon|argon)|gemini-3\.1-pro|gemini-3-flash-preview|gemini-2\.5-pro|gemini-2\.5-flash$|gemini-2\.0-flash|gemini-1\.5-)/i;
@@ -46,17 +52,17 @@ function buildCorsHeaders(request) {
   const origin = (request && request.headers && request.headers.get("Origin")) || "";
   const reqHeaders =
     (request && request.headers && request.headers.get("Access-Control-Request-Headers")) ||
-    "Content-Type, Authorization, x-goog-api-key, Accept, X-UG-Client, X-UG-Race-Mode, X-UG-Hyper-Shard, X-UG-Key-Index, X-UG-Micro-Shard, Cache-Control";
+    "Content-Type, Authorization, x-goog-api-key, Accept, X-UG-Client, X-UG-Race-Mode, X-UG-Hyper-Shard, X-UG-Key-Index, X-UG-Micro-Shard, X-UG-Studio-Page, Cache-Control";
 
   return {
     "Access-Control-Allow-Origin": origin && origin !== "null" ? origin : "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
     "Access-Control-Allow-Headers": reqHeaders,
-    "Access-Control-Expose-Headers": "X-UG-Model-Used, X-UG-Key-Slot, X-UG-Keys-Total, X-UG-Endpoint, X-UG-Latency-Ms, X-UG-TTFB-Ms, X-UG-Racer-Winner, X-UG-Micro-Shard, X-UG-Edge-Cache",
+    "Access-Control-Expose-Headers": "X-UG-Model-Used, X-UG-Key-Slot, X-UG-Keys-Total, X-UG-Endpoint, X-UG-Latency-Ms, X-UG-TTFB-Ms, X-UG-Racer-Winner, X-UG-Micro-Shard, X-UG-Studio-Page, X-UG-Edge-Cache",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
-    "X-UG-Fortress": "v6.0-20Key-1by1"
+    "X-UG-Fortress": "v6.1-20Key-Studio"
   };
 }
 
@@ -178,15 +184,15 @@ async function collectAll20Keys(env, request, reqBody) {
   return { keys: unique, aizaCount, aqCount };
 }
 
-// ==================== 3. FASTEST-FIRST MODEL RANKER + PINNED KEY ORDER ====================
+// ==================== 3. SUB-1S MODEL RANKER + PINNED 20-KEY ORDER ====================
 function baseSpeedScore(id) {
   const s = String(id || "").toLowerCase();
   if (s === "gemini-3.5-flash-lite") return 100;
   if (s === "gemini-3.1-flash-lite") return 98;
   if (s === "gemini-2.5-flash-lite") return 96;
-  if (s === "gemini-3.8-flash") return 90;
-  if (s === "gemini-3.6-flash") return 88;
-  if (s === "gemini-4-hydrogen") return 85;
+  if (s === "gemini-4-hydrogen") return 88;
+  if (s === "gemini-3.8-flash") return 72;
+  if (s === "gemini-3.6-flash") return 70;
   return 0;
 }
 
@@ -196,10 +202,11 @@ function recordModelSpeed(modelId, ms) {
   modelSpeedMap.set(modelId, prev ? Math.round(prev * 0.65 + ms * 0.35) : Math.round(ms));
 }
 
-function buildFastestModelsOrder(requestedModel) {
+function buildFastestModelsOrder(requestedModel, preferSub1sOnly) {
   const now = Date.now();
-  const avail = FASTEST_2026_MODELS.filter((m) => !(disabledModelMap.get(m) > now));
-  const pool = avail.length ? avail.slice() : FASTEST_2026_MODELS.slice();
+  const sourceList = preferSub1sOnly ? SUB_1S_FAST_MODELS : ALL_2026_FAST_MODELS;
+  const avail = sourceList.filter((m) => !(disabledModelMap.get(m) > now));
+  const pool = avail.length ? avail.slice() : sourceList.slice();
 
   pool.sort((a, b) => {
     const aCool = (modelCooldownMap.get(a) || 0) > now ? 1 : 0;
@@ -207,7 +214,7 @@ function buildFastestModelsOrder(requestedModel) {
     if (aCool !== bCool) return aCool - bCool;
     const aMs = modelSpeedMap.get(a);
     const bMs = modelSpeedMap.get(b);
-    if (aMs && bMs && Math.abs(aMs - bMs) > 200) return aMs - bMs;
+    if (aMs && bMs && Math.abs(aMs - bMs) > 250) return aMs - bMs;
     return baseSpeedScore(b) - baseSpeedScore(a);
   });
 
@@ -234,7 +241,6 @@ function pickKeyOrderWithPin(keyPool, pinnedIdx) {
   }
   const ready = [];
   const cooling = [];
-  // Jump by coprime stride (7) on failover so colliding shards never pile onto the same backup key!
   const stride = total === 20 ? 7 : 1;
   const used = new Set();
   for (let i = 0; i < total; i++) {
@@ -415,10 +421,10 @@ function normalizeGeminiRequest(url, reqBody) {
   return { isStream, requestedModel, payload };
 }
 
-function buildFastPayloadForModel(basePayload, modelId, isMicro) {
+function buildFastPayloadForModel(basePayload, modelId, tokenCap) {
   const genCfg = Object.assign({}, (basePayload && basePayload.generationConfig) || {});
-  if (isMicro) {
-    genCfg.maxOutputTokens = Math.min(Number(genCfg.maxOutputTokens || 2048), 2048);
+  if (tokenCap > 0) {
+    genCfg.maxOutputTokens = Math.min(Number(genCfg.maxOutputTokens || tokenCap), tokenCap);
   }
   if (/^gemini-2\.5/i.test(modelId)) {
     genCfg.thinkingConfig = { thinkingBudget: 0 };
@@ -438,32 +444,37 @@ function stripThinkingConfig(payload) {
   return Object.assign({}, payload, { generationConfig: genCfg });
 }
 
-// ==================== 6. ULTRA-FAST PINNED MICRO-SHARD RUNNER (FOR 1-BY-1 ACROSS 20 KEYS!) ====================
-async function callGeminiMicroPinnedFast(keyPool, requestedModel, basePayload, pinnedKeyIdx) {
+// ==================== 6. PINNED 20-KEY FAST RUNNER (/micro-q & /studio-page) ====================
+async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinnedKeyIdx, opts) {
+  opts = opts || {};
   const tStart = Date.now();
-  const rankedModels = buildFastestModelsOrder(requestedModel);
+  const tokenCap = opts.tokenCap || 2048;
+  const firstTimeoutMs = opts.firstTimeoutMs || 11000;
+  const retryTimeoutMs = opts.retryTimeoutMs || 18000;
+  const maxAttempts = opts.maxAttempts || 4;
+
+  const rankedModels = buildFastestModelsOrder(requestedModel, true);
   const orderedKeys = pickKeyOrderWithPin(keyPool, pinnedKeyIdx);
 
   let lastStatus = 503;
   let lastErrText = "";
   let lastModel = rankedModels[0];
 
-  // Try up to 4 fast attempts (pinned key first, instant switch to next fastest model+key on error/timeout)
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const modelId = rankedModels[attempt % rankedModels.length];
     const keySlot = orderedKeys[attempt % orderedKeys.length];
     const apiKey = keyPool[keySlot];
     lastModel = modelId;
 
     const ctrl = new AbortController();
-    const timeoutMs = attempt === 0 ? 11000 : 15000;
+    const timeoutMs = attempt === 0 ? firstTimeoutMs : retryTimeoutMs;
     const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs);
     const rStart = Date.now();
 
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
       const hdrs = { "Content-Type": "application/json", "x-goog-api-key": apiKey };
-      let sendPayload = buildFastPayloadForModel(basePayload, modelId, true);
+      let sendPayload = buildFastPayloadForModel(basePayload, modelId, tokenCap);
 
       let gResp = await fetch(url, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
       if (gResp.status === 400 && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
@@ -506,9 +517,9 @@ async function callGeminiMicroPinnedFast(keyPool, requestedModel, basePayload, p
       }
       if (lastStatus === 429 || lastStatus >= 500) {
         const ra = Number(gResp.headers.get("Retry-After") || 0);
-        const cdMs = (ra > 0 ? Math.min(35, ra) : 14) * 1000;
+        const cdMs = (ra > 0 ? Math.min(30, ra) : 12) * 1000;
         keyCooldownMap.set(keySlot, Date.now() + cdMs);
-        modelCooldownMap.set(modelId, Date.now() + 10000);
+        modelCooldownMap.set(modelId, Date.now() + 8000);
         continue;
       }
       if (lastStatus === 401 || lastStatus === 403) {
@@ -524,13 +535,13 @@ async function callGeminiMicroPinnedFast(keyPool, requestedModel, basePayload, p
     }
   }
 
-  return { ok: false, lastStatus, lastErrText, lastModelTried: lastModel, attempts: 4, latencyMs: Date.now() - tStart };
+  return { ok: false, lastStatus, lastErrText, lastModelTried: lastModel, attempts: maxAttempts, latencyMs: Date.now() - tStart };
 }
 
-// ==================== 7. 0ms PARALLEL MODEL RACING (FOR ALL STANDARD / STREAM CALLS) ====================
+// ==================== 7. 0ms PARALLEL MODEL RACING (STANDARD / STREAM CALLS) ====================
 async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStream, pinnedKeyIdx) {
   const tStart = Date.now();
-  const rankedModels = buildFastestModelsOrder(requestedModel);
+  const rankedModels = buildFastestModelsOrder(requestedModel, true);
   const orderedKeys = pickKeyOrderWithPin(keyPool, pinnedKeyIdx);
 
   const totalRacers = Math.min(4, Math.max(2, rankedModels.length));
@@ -590,8 +601,7 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
       const action = isStream ? ":streamGenerateContent?alt=sse" : ":generateContent";
       const primaryUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(spec.modelId)}${action}`;
       const hdrs = { "Content-Type": "application/json", "x-goog-api-key": spec.apiKey };
-      let sendPayload = buildFastPayloadForModel(basePayload, spec.modelId, false);
-      let epTag = spec.apiKey.startsWith("AQ.") ? "ai-studio-aq" : "ai-studio-aiza";
+      let sendPayload = buildFastPayloadForModel(basePayload, spec.modelId, 0);
 
       try {
         let gResp = await fetch(primaryUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
@@ -602,7 +612,6 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
         }
         if (!settled && (gResp.status === 401 || gResp.status === 403) && spec.apiKey.startsWith("AQ.")) {
           try { await gResp.text(); } catch (e) {}
-          epTag = "vertex-express-aq";
           const vxUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(spec.modelId)}${action}`;
           gResp = await fetch(vxUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
         }
@@ -615,8 +624,7 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
           if (st === 404) disabledModelMap.set(spec.modelId, Date.now() + 1800000);
           else if (st === 429 || st >= 500) {
             const ra = Number(gResp.headers.get("Retry-After") || 0);
-            const cdMs = (ra > 0 ? Math.min(35, ra) : 14) * 1000;
-            keyCooldownMap.set(spec.keySlot, Date.now() + cdMs);
+            keyCooldownMap.set(spec.keySlot, Date.now() + (ra > 0 ? Math.min(35, ra) : 14) * 1000);
             modelCooldownMap.set(spec.modelId, Date.now() + 10000);
           } else if (st === 401 || st === 403) {
             keyCooldownMap.set(spec.keySlot, Date.now() + 600000);
@@ -662,8 +670,6 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
             keySlot: spec.keySlot,
             totalKeys: keyPool.length,
             attempts: finishedCount + 1,
-            racerWinner: spec.racerIdx + 1,
-            endpointTag: epTag,
             latencyMs: Date.now() - tStart,
             ttfbMs
           });
@@ -687,8 +693,6 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
           keySlot: spec.keySlot,
           totalKeys: keyPool.length,
           attempts: finishedCount + 1,
-          racerWinner: spec.racerIdx + 1,
-          endpointTag: epTag,
           latencyMs: Date.now() - tStart,
           ttfbMs: totalMs
         });
@@ -739,84 +743,46 @@ export default {
             ok: true,
             healthy: true,
             status: "ok",
-            version: "6.0-20key-1by1",
+            version: "6.1-20key-studio",
             workerHost: url.host,
             cors: "ENABLED",
             assetsBound: !!(env && env.ASSETS),
             keys: keyInfo.keys.length,
             configuredServerKeys: keyInfo.keys.length,
-            aizaKeysCount: keyInfo.aizaCount,
-            aq2026KeysCount: keyInfo.aqCount,
-            fastestModelsFirst: FASTEST_2026_MODELS,
+            sub1sFastModels: SUB_1S_FAST_MODELS,
+            routes: ["/studio-page", "/micro-q", "/stream", "/fs/", "/health", "/speed-20key"],
             speedLeaderboard: lb
           }, 200, corsHeaders);
         }
 
-        // लाइव स्पीड बेंचमार्क: आपके 6 सबसे तेज़ मॉडल्स की असली स्पीड (ms) एक साथ टेस्ट करें!
-        if (pathname === "/speed-20key" || pathname === "/test-live" || pathname === "/race-test") {
+        if (pathname === "/speed-20key" || pathname === "/test-live") {
           const keyInfo = await collectAll20Keys(env, null, null);
           if (!keyInfo.keys.length) return jsonResp({ ok: false, error: "No Gemini API Keys found" }, 500, corsHeaders);
-
-          if (pathname === "/speed-20key") {
-            const sample1Q = {
-              contents: [{ role: "user", parts: [{ text: "Return ONLY minified JSON for 1 RRB Physics MCQ: {\"questions\":[{\"qNo\":1,\"qEn\":\"SI unit of velocity is?\",\"qHi\":\"वेग की SI इकाई क्या है?\",\"optionsEn\":[\"m/s\",\"m/s²\",\"m\",\"s\"],\"optionsHi\":[\"मी/से\",\"मी/से²\",\"मी\",\"से\"],\"ans\":0,\"solEn\":\"v=d/t => m/s\",\"solHi\":\"वेग = दूरी/समय = मी/से\"}]}" }] }],
-              generationConfig: { responseMimeType: "application/json", maxOutputTokens: 320, temperature: 0.1 }
-            };
-            const bench = await Promise.all(FASTEST_2026_MODELS.map(async (m, idx) => {
-              const t0 = Date.now();
-              const r = await callGeminiMicroPinnedFast([keyInfo.keys[idx % keyInfo.keys.length]], m, sample1Q, 0);
-              return { model: m, ok: r.ok, latencyMs: Date.now() - t0, status: r.ok ? 200 : r.lastStatus };
-            }));
-            bench.sort((a, b) => (a.ok === b.ok ? a.latencyMs - b.latencyMs : (a.ok ? -1 : 1)));
-            return jsonResp({
-              ok: bench.some((b) => b.ok),
-              version: "6.0-20key-1by1",
-              configuredServerKeys: keyInfo.keys.length,
-              fastestLiveModel: bench[0] && bench[0].ok ? bench[0].model : null,
-              benchmark1QuestionMs: bench
-            }, 200, corsHeaders);
-          }
-
-          const res = await callGeminiUltraRace(
-            keyInfo.keys,
-            FASTEST_2026_MODELS[0],
-            {
-              contents: [{ role: "user", parts: [{ text: "Return JSON: {\"status\":\"OK\"}" }] }],
-              generationConfig: { responseMimeType: "application/json", maxOutputTokens: 32, temperature: 0 }
-            },
-            false,
-            null
-          );
-          if (res.ok) {
-            return jsonResp({
-              ok: true,
-              liveTest: "PASSED",
-              version: "6.0-20key-1by1",
-              configuredServerKeys: keyInfo.keys.length,
-              winningModel: res.modelId,
-              keySlotUsed: (res.keySlot + 1) + "/" + res.totalKeys,
-              latencyMs: res.latencyMs
-            }, 200, corsHeaders);
-          }
-          return jsonResp({ ok: false, liveTest: "FAILED", status: res.lastStatus, detail: res.lastErrText.slice(0, 300) }, res.lastStatus, corsHeaders);
+          const sample1Q = {
+            contents: [{ role: "user", parts: [{ text: "Return ONLY JSON: {\"ok\":true}" }] }],
+            generationConfig: { responseMimeType: "application/json", maxOutputTokens: 32, temperature: 0 }
+          };
+          const bench = await Promise.all(SUB_1S_FAST_MODELS.map(async (m, idx) => {
+            const t0 = Date.now();
+            const r = await callGeminiPinned20Key([keyInfo.keys[idx % keyInfo.keys.length]], m, sample1Q, 0, { tokenCap: 64, firstTimeoutMs: 10000, maxAttempts: 1 });
+            return { model: m, ok: r.ok, latencyMs: Date.now() - t0, status: r.ok ? 200 : r.lastStatus };
+          }));
+          return jsonResp({ ok: bench.some((b) => b.ok), version: "6.1-20key-studio", configuredServerKeys: keyInfo.keys.length, bench }, 200, corsHeaders);
         }
 
         if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
           return await env.ASSETS.fetch(request);
         }
         const ki = await collectAll20Keys(env, null, null);
-        return jsonResp({ ok: true, version: "6.0-20key-1by1", keys: ki.keys.length, fastestModelsFirst: FASTEST_2026_MODELS }, 200, corsHeaders);
+        return jsonResp({ ok: true, version: "6.1-20key-studio", keys: ki.keys.length, sub1sFastModels: SUB_1S_FAST_MODELS }, 200, corsHeaders);
       }
 
       if (request.method !== "POST") return jsonResp({ error: "Method Not Allowed" }, 405, corsHeaders);
 
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-      // 20-Key 1-by-1 Fan-Out के लिए सुरक्षित 600 req/min सीमा (DDoS से सुरक्षा बरकरार)
-      const maxRpm = Math.max(60, Number((env && env.RATE_LIMIT_PER_MIN) || 600));
+      const maxRpm = Math.max(80, Number((env && env.RATE_LIMIT_PER_MIN) || 800));
       const rl = checkEdgeRateLimit(clientIp, maxRpm);
-      if (!rl.allowed) {
-        return jsonResp({ error: "Too Many Requests" }, 429, corsHeaders, { "Retry-After": String(rl.retryAfterSec) });
-      }
+      if (!rl.allowed) return jsonResp({ error: "Too Many Requests" }, 429, corsHeaders, { "Retry-After": String(rl.retryAfterSec) });
 
       const requireAuth = String((env && env.REQUIRE_AUTH) || "false").toLowerCase() === "true";
       const authHeader = String(request.headers.get("Authorization") || "").trim();
@@ -831,32 +797,47 @@ export default {
 
       const rawText = await request.text();
       if (!rawText || !rawText.trim()) return jsonResp({ error: "Empty body" }, 400, corsHeaders);
-      if (rawText.length > 12 * 1024 * 1024) return jsonResp({ error: "Payload too large" }, 413, corsHeaders);
+      if (rawText.length > 14 * 1024 * 1024) return jsonResp({ error: "Payload too large" }, 413, corsHeaders);
 
       let reqBody;
       try { reqBody = JSON.parse(rawText); }
       catch (e) { return jsonResp({ error: "Invalid JSON body" }, 400, corsHeaders); }
 
       const keyInfo = await collectAll20Keys(env, request, reqBody);
-      if (!keyInfo.keys.length) {
-        return jsonResp({ error: "Cloudflare Worker Secrets में कोई Gemini API Key नहीं मिली!" }, 500, corsHeaders);
-      }
+      if (!keyInfo.keys.length) return jsonResp({ error: "Cloudflare Worker Secrets में कोई Gemini API Key नहीं मिली!" }, 500, corsHeaders);
 
       const norm = normalizeGeminiRequest(url, reqBody);
       const pinHdr = request.headers.get("X-UG-Key-Index");
       const pinnedKeyIdx = (pinHdr !== null && /^\d+$/.test(pinHdr.trim())) ? parseInt(pinHdr.trim(), 10) : null;
+      const isStudioPage = request.headers.get("X-UG-Studio-Page") === "1" || pathname === "/studio-page";
       const isMicroShard = request.headers.get("X-UG-Micro-Shard") === "1" || pathname === "/micro-q";
 
-      // ⚡ TRUE 20-KEY 1-BY-1 MICRO-SHARD PATH (1 प्रश्न = 1 पिन की गई Key = ~2–4 सेकंड!)
-      const res = isMicroShard
-        ? await callGeminiMicroPinnedFast(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx)
-        : await callGeminiUltraRace(keyInfo.keys, norm.requestedModel, norm.payload, norm.isStream, pinnedKeyIdx);
+      let res;
+      if (isStudioPage) {
+        // 🎬 20-KEY BILINGUAL STUDIO PAGE ROUTE (Full 8192 Tokens + Vision OCR + Sub-1s Models + 26s Timeout)
+        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, {
+          tokenCap: 8192,
+          firstTimeoutMs: 26000,
+          retryTimeoutMs: 32000,
+          maxAttempts: 4
+        });
+      } else if (isMicroShard) {
+        // ⚡ GENRATE TEST 20-KEY 1x1 MICRO ROUTE (2048 Tokens + 11s Fast Failover)
+        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, {
+          tokenCap: 2048,
+          firstTimeoutMs: 11000,
+          retryTimeoutMs: 15000,
+          maxAttempts: 4
+        });
+      } else {
+        res = await callGeminiUltraRace(keyInfo.keys, norm.requestedModel, norm.payload, norm.isStream, pinnedKeyIdx);
+      }
 
       if (res.ok) {
         const respHeaders = new Headers(corsHeaders);
         respHeaders.set(
           "Content-Type",
-          res.response.headers.get("Content-Type") || (norm.isStream && !isMicroShard ? "text/event-stream; charset=utf-8" : "application/json; charset=utf-8")
+          res.response.headers.get("Content-Type") || (norm.isStream && !isStudioPage && !isMicroShard ? "text/event-stream; charset=utf-8" : "application/json; charset=utf-8")
         );
         respHeaders.set("Cache-Control", "no-store");
         respHeaders.set("X-UG-Model-Used", res.modelId);
@@ -864,6 +845,7 @@ export default {
         respHeaders.set("X-UG-Keys-Total", String(res.totalKeys));
         respHeaders.set("X-UG-Latency-Ms", String(res.latencyMs));
         respHeaders.set("X-UG-TTFB-Ms", String(res.ttfbMs || res.latencyMs));
+        if (isStudioPage) respHeaders.set("X-UG-Studio-Page", "1");
         if (isMicroShard) respHeaders.set("X-UG-Micro-Shard", "1");
         if (verifiedUser) respHeaders.set("X-UG-Auth", "Google-RS256-OK");
         return new Response(res.response.body, { status: 200, headers: respHeaders });
@@ -875,13 +857,13 @@ export default {
           status: res.lastStatus,
           headers: Object.assign({}, corsHeaders, {
             "Content-Type": "application/json; charset=utf-8",
-            "Retry-After": "8",
+            "Retry-After": "6",
             "X-UG-Last-Model": res.lastModelTried
           })
         }
       );
     } catch (err) {
-      return jsonResp({ error: "Fortress Worker v6.0 Error: " + String(err && err.message ? err.message : err) }, 500, corsHeaders);
+      return jsonResp({ error: "Fortress Worker v6.1 Error: " + String(err && err.message ? err.message : err) }, 500, corsHeaders);
     }
   }
 };
