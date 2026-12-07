@@ -1,14 +1,15 @@
 // ============================================================================
-// UNLIMITED GYAN — FORTRESS + ASSETS + 20-KEY AUTO-2026 GEMINI WORKER (v4.0)
+// UNLIMITED GYAN — FORTRESS + ASSETS + 20-KEY AUTO-2026 GEMINI WORKER (v4.1)
 // URL: https://unlimitedgyan.unlimitedgyantest.workers.dev/
 //
-// Features:
-//  1. Website Hosting Safe: GET / व सभी स्टैटिक फ़ाइलें env.ASSETS.fetch() से चलती रहेंगी
-//  2. Case-Insensitive 20-Key Pool: Gemini_API_Key_1..20, GEMINI_API_KEY_1..20, GEMINI_API_KEYS सबको ऑटो-पढ़ेगा
-//  3. Automatic 2026 Free Gemini Model Rotation: हर 404/429/500/502/503/504/Timeout पर
-//     0ms में नई Key + नया 2026 Free Model बदल देगा (चाहे GENRATE TEST हो, Simulator हो या RDSO!)
-//  4. Zero-Lag Edge CDN (/fs/...): दोनों फॉर्मेट (/fs/manifest व /fs/artifacts/...) समर्थित
-//  5. Google RS256 Auth Ready + Anti-DDoS Rate Limiter + 100% CORS-Safe + /health + /test-live
+// Upgrades in v4.1:
+//  1. Supports BOTH Traditional `AIza...` AND 2026 Google `AQ....` (AQ.Ab8RN6...) Keys!
+//  2. Explicit + Dynamic 25-Key Reader (Gemini_API_Key_1..25, GEMINI_API_KEY_1..25,
+//     GEMINI_KEY_1..25, GEMINI_API_KEYS, GEMINI_KEYS_POOL + Secrets Store `.get()`)
+//  3. Dual Google Endpoint Auto-Fallback for `AQ.` Keys:
+//     generativelanguage.googleapis.com (x-goog-api-key) -> aiplatform.googleapis.com Express
+//  4. Website Hosting Safe (`env.ASSETS.fetch(request)`), /fs/ Zero-Lag Edge CDN,
+//     Automatic 2026 Free Model Rotation, Google RS256 Auth & 100% CORS-Safe
 // ============================================================================
 
 const DEFAULT_PROJECT_ID = "unlimited-gyan1";
@@ -50,11 +51,11 @@ function buildCorsHeaders(request) {
     "Access-Control-Allow-Origin": origin && origin !== "null" ? origin : "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
     "Access-Control-Allow-Headers": reqHeaders,
-    "Access-Control-Expose-Headers": "X-UG-Model-Used, X-UG-Key-Slot, X-UG-Keys-Total, X-UG-Edge-Cache",
+    "Access-Control-Expose-Headers": "X-UG-Model-Used, X-UG-Key-Slot, X-UG-Keys-Total, X-UG-Endpoint, X-UG-Edge-Cache",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
-    "X-UG-Fortress": "v4.0-Auto2026"
+    "X-UG-Fortress": "v4.1-Auto2026-AQ"
   };
 }
 
@@ -65,7 +66,7 @@ function jsonResp(obj, status, baseHeaders, extraHeaders) {
   });
 }
 
-// ==================== 2. CASE-INSENSITIVE 20-KEY POOL (Gemini_API_Key_1..20 + ALL VARIANTS) ====================
+// ==================== 2. 20-KEY POOL (AIza... + 2026 AQ.... + EXPLICIT + DYNAMIC) ====================
 async function resolveEnvString(val) {
   try {
     if (typeof val === "string") return val;
@@ -77,18 +78,24 @@ async function resolveEnvString(val) {
   return "";
 }
 
-function extractGeminiTokens(rawStr, allowNonAiza) {
+function extractGeminiTokens(rawStr, allowGeneric) {
   const s = String(rawStr || "").trim();
   if (!s) return [];
   const out = [];
-  const aiza = s.match(/AIza[0-9A-Za-z_-]{30,50}/g);
-  if (aiza && aiza.length) {
-    aiza.forEach((k) => out.push(k.trim()));
-  }
-  if (allowNonAiza && !out.length) {
+
+  // 1) पारंपरिक Google AI Studio Keys (AIza...)
+  const aiza = s.match(/AIza[0-9A-Za-z_-]{30,55}/g);
+  if (aiza && aiza.length) aiza.forEach((k) => out.push(k.trim()));
+
+  // 2) नए 2026 Google Gemini / Vertex Express Keys (AQ.Ab8RN6... या AQ....)
+  const aq = s.match(/AQ\.[0-9A-Za-z_.-]{30,120}/g);
+  if (aq && aq.length) aq.forEach((k) => out.push(k.trim()));
+
+  // 3) यदि स्पष्ट Gemini Secret वेरिएबल है और कोई अन्य टोकन फ़ॉर्मेट है
+  if (allowGeneric && !out.length) {
     s.split(/[\r\n,;|\s]+/).forEach((part) => {
       const c = part.trim().replace(/^["'`]+|["'`]+$/g, "").trim();
-      if (c.length >= 24 && !/^https?:\/\//i.test(c) && c !== "UG_CF_PROXY_ACTIVE" && !c.startsWith("AQ.Ab8RN6")) {
+      if (c.length >= 20 && !/^https?:\/\//i.test(c) && c !== "UG_CF_PROXY_ACTIVE") {
         out.push(c);
       }
     });
@@ -96,37 +103,73 @@ function extractGeminiTokens(rawStr, allowNonAiza) {
   return out;
 }
 
+function buildExplicitKeyNameCandidates() {
+  const names = [
+    "GEMINI_API_KEY",
+    "GEMINI_API_KEYS",
+    "GEMINI_KEYS_POOL",
+    "GOOGLE_API_KEY",
+    "Gemini_API_Key",
+    "Gemini_API_Keys"
+  ];
+  for (let i = 1; i <= 25; i++) {
+    names.push("Gemini_API_Key_" + i);
+    names.push("GEMINI_API_KEY_" + i);
+    names.push("GEMINI_KEY_" + i);
+    names.push("Gemini_Key_" + i);
+  }
+  return names;
+}
+
 async function collectAll20Keys(env, request, reqBody) {
   const rawList = [];
   const matchedVarNames = [];
+  const envSafeDiag = [];
+  const visitedNames = new Set();
+
+  const skipSet = new Set([
+    "ASSETS",
+    "ALLOWED_ORIGINS",
+    "STRICT_ORIGIN",
+    "REQUIRE_AUTH",
+    "RATE_LIMIT_PER_MIN",
+    "ALLOW_CLIENT_KEY"
+  ]);
 
   try {
     if (env && typeof env === "object") {
-      // सभी Keys को नाम के क्रम (1..20) में क्रमबद्ध करके पढ़ें
-      const envNames = Object.keys(env).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
-      for (let i = 0; i < envNames.length; i++) {
-        const envName = envNames[i];
-        const up = String(envName || "").toUpperCase();
+      // A) पहले सभी Dynamic Properties (Object.keys + getOwnPropertyNames + for..in) इकट्ठा करें
+      const discovered = new Set();
+      try { Object.keys(env).forEach((k) => discovered.add(k)); } catch (e) {}
+      try { Object.getOwnPropertyNames(env).forEach((k) => discovered.add(k)); } catch (e) {}
+      try { for (const k in env) discovered.add(k); } catch (e) {}
+      // B) Explicit नाम भी हमेशा जोड़ें (जैसे Gemini_API_Key_1 .. 25)
+      buildExplicitKeyNameCandidates().forEach((k) => discovered.add(k));
 
-        // ASSETS, Firebase या Config वेरिएबल कभी Gemini Key न मानें
-        if (
-          up === "ASSETS" ||
-          up.includes("FIREBASE") ||
-          up === "ALLOWED_ORIGINS" ||
-          up === "STRICT_ORIGIN" ||
-          up === "REQUIRE_AUTH" ||
-          up === "RATE_LIMIT_PER_MIN" ||
-          up === "ALLOW_CLIENT_KEY"
-        ) {
-          continue;
-        }
+      const sortedNames = Array.from(discovered).sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+      );
+
+      for (let i = 0; i < sortedNames.length; i++) {
+        const envName = sortedNames[i];
+        if (visitedNames.has(envName)) continue;
+        visitedNames.add(envName);
+
+        const up = String(envName || "").toUpperCase();
+        if (skipSet.has(up) || up.includes("FIREBASE")) continue;
 
         let envVal;
         try { envVal = env[envName]; } catch (e) { continue; }
+        if (envVal === undefined || envVal === null) continue;
+
         const strVal = await resolveEnvString(envVal);
+        if (envSafeDiag.length < 25) {
+          envSafeDiag.push(
+            envName + ":" + (strVal ? ("len=" + strVal.length + ",pre=" + strVal.slice(0, 4)) : typeof envVal)
+          );
+        }
         if (!strVal) continue;
 
-        // Case-Insensitive मिलान: Gemini_API_Key_1..20, GEMINI_API_KEY, GEMINI_API_KEYS, GOOGLE_API_KEY आदि
         const isGeminiVar = /GEMINI|GOOGLE_API|GENAI|API_KEY/i.test(up);
         const tokens = extractGeminiTokens(strVal, isGeminiVar);
         if (tokens.length) {
@@ -148,16 +191,22 @@ async function collectAll20Keys(env, request, reqBody) {
 
   const unique = [];
   const seen = new Set();
+  let aizaCount = 0;
+  let aqCount = 0;
+
   for (let j = 0; j < rawList.length; j++) {
     const k = rawList[j];
-    if (!k || k.length < 22 || k === "UG_CF_PROXY_ACTIVE" || k.startsWith("AQ.Ab8RN6")) continue;
+    if (!k || k.length < 20 || k === "UG_CF_PROXY_ACTIVE") continue;
     if (!seen.has(k)) {
       seen.add(k);
       unique.push(k);
+      if (k.startsWith("AIza")) aizaCount++;
+      else if (k.startsWith("AQ.")) aqCount++;
     }
     if (unique.length >= 30) break;
   }
-  return { keys: unique, matchedVarNames };
+
+  return { keys: unique, aizaCount, aqCount, matchedVarNames, envSafeDiag };
 }
 
 // ==================== 3. GOOGLE RS256 JWT VERIFIER (OPTIONAL / STRICT) ====================
@@ -294,7 +343,7 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
   return response;
 }
 
-// ==================== 5. UNIVERSAL AUTO-2026 MODEL ROTATION & 20-KEY FAILOVER ====================
+// ==================== 5. UNIVERSAL AUTO-2026 MODEL ROTATION & DUAL-ENDPOINT RUNNER ====================
 function normalizeGeminiRequest(url, reqBody) {
   const pathname = url.pathname || "/";
   const isStream =
@@ -324,18 +373,23 @@ function normalizeGeminiRequest(url, reqBody) {
     delete payload.apiKey;
   }
 
+  // Vertex Express व Gemini दोनों के लिए contents में role: "user" सुनिश्चित करें
+  if (payload && Array.isArray(payload.contents)) {
+    payload = Object.assign({}, payload, {
+      contents: payload.contents.map((c) => (c && !c.role ? Object.assign({ role: "user" }, c) : c))
+    });
+  }
+
   return { isStream, requestedModel, payload };
 }
 
 function buildRotated2026ModelQueue(requestedModel) {
   const now = Date.now();
-  // Round-Robin रोटेशन ताकि हर कॉल पर अलग 2026 Free Model का कोटा इस्तेमाल हो
   const activeFree = FREE_2026_MODELS.filter((m) => !(disabledModelMap.get(m) > now));
   const pool = activeFree.length ? activeFree : FREE_2026_MODELS.slice();
   const rrStart = (modelRrCursor++) % pool.length;
   const rotated = pool.slice(rrStart).concat(pool.slice(0, rrStart));
 
-  // यदि पुराना 2.5 या Paid/Dead मॉडल माँगा गया हो -> पहले 2026 Free Models आज़माएँ, फिर 2.5 को बैकअप रखें
   const list = [];
   const isRequestedFresh2026 =
     requestedModel &&
@@ -349,7 +403,6 @@ function buildRotated2026ModelQueue(requestedModel) {
     list.push(requestedModel);
   }
 
-  // जो मॉडल Cooldown में नहीं हैं उन्हें पहले रखें
   const ready = list.filter((m) => !((modelCooldownMap.get(m) || 0) > now));
   const cooling = list
     .filter((m) => (modelCooldownMap.get(m) || 0) > now)
@@ -368,6 +421,27 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   }
 }
 
+function buildGoogleEndpointsForKey(apiKey, modelId, isStream) {
+  const action = isStream ? ":streamGenerateContent?alt=sse" : ":generateContent";
+  const isAq = String(apiKey || "").startsWith("AQ.");
+
+  const genAiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}${action}`;
+  const vertexExpressUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(modelId)}${action}`;
+
+  if (isAq) {
+    // 2026 AQ. Keys: पहले AI Studio Generative Language (x-goog-api-key), 401/403 आने पर Vertex Express ऑटो-फ़ॉलबैक!
+    return [
+      { tag: "ai-studio-aq", url: genAiUrl, headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey } },
+      { tag: "vertex-express-aq", url: vertexExpressUrl, headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey } }
+    ];
+  }
+
+  // पारंपरिक AIzaSy... Keys
+  return [
+    { tag: "ai-studio-aiza", url: genAiUrl, headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey } }
+  ];
+}
+
 async function callGemini20KeyAuto2026Pool(keyPool, requestedModel, payload, isStream) {
   const now = Date.now();
   const modelQueue = buildRotated2026ModelQueue(requestedModel);
@@ -383,90 +457,91 @@ async function callGemini20KeyAuto2026Pool(keyPool, requestedModel, payload, isS
   }
   const orderedKeys = readyKeys.concat(coolingKeys);
 
-  // हर प्रयास पर अगली Key + अगला 2026 Model इस्तेमाल करें ताकि 503/429 पर कभी न रुके!
   const MAX_ATTEMPTS = Math.min(10, Math.max(6, modelQueue.length));
   let attempts = 0;
   let lastStatus = 503;
   let lastErrText = "";
   let lastModelTried = modelQueue[0];
+  let lastEndpointTag = "";
 
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     const modelId = modelQueue[i % modelQueue.length];
     const keySlot = orderedKeys[i % orderedKeys.length];
     const apiKey = keyPool[keySlot];
     lastModelTried = modelId;
-    attempts++;
 
-    const endpoint = isStream
-      ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`
-      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const endpoints = buildGoogleEndpointsForKey(apiKey, modelId, isStream);
 
-    try {
-      let sendPayload = payload;
-      let gResp = await fetchWithTimeout(
-        endpoint,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(sendPayload)
-        },
-        22000
-      );
+    for (let ei = 0; ei < endpoints.length; ei++) {
+      const ep = endpoints[ei];
+      lastEndpointTag = ep.tag;
+      attempts++;
 
-      // 400 आने पर thinkingConfig हटाकर तुरंत उसी मॉडल पर retry करें
-      if (gResp.status === 400 && sendPayload && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
-        const cleanCfg = Object.assign({}, sendPayload.generationConfig);
-        delete cleanCfg.thinkingConfig;
-        sendPayload = Object.assign({}, sendPayload, { generationConfig: cleanCfg });
-        gResp = await fetchWithTimeout(
-          endpoint,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(sendPayload)
-          },
+      try {
+        let sendPayload = payload;
+        let gResp = await fetchWithTimeout(
+          ep.url,
+          { method: "POST", headers: ep.headers, body: JSON.stringify(sendPayload) },
           22000
         );
-      }
 
-      if (gResp.ok) {
-        keyCooldownMap.delete(keySlot);
-        modelCooldownMap.delete(modelId);
-        return { ok: true, response: gResp, modelId, keySlot, totalKeys, attempts };
-      }
+        // 400 आने पर thinkingConfig हटाकर तुरंत retry करें
+        if (gResp.status === 400 && sendPayload && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
+          const cleanCfg = Object.assign({}, sendPayload.generationConfig);
+          delete cleanCfg.thinkingConfig;
+          sendPayload = Object.assign({}, sendPayload, { generationConfig: cleanCfg });
+          gResp = await fetchWithTimeout(
+            ep.url,
+            { method: "POST", headers: ep.headers, body: JSON.stringify(sendPayload) },
+            22000
+          );
+        }
 
-      lastStatus = gResp.status;
-      try { lastErrText = await gResp.text(); } catch (e) { lastErrText = ""; }
+        if (gResp.ok) {
+          keyCooldownMap.delete(keySlot);
+          modelCooldownMap.delete(modelId);
+          return { ok: true, response: gResp, modelId, keySlot, totalKeys, attempts, endpointTag: ep.tag };
+        }
 
-      if (gResp.status === 404) {
-        disabledModelMap.set(modelId, Date.now() + 1800000);
-        continue;
+        lastStatus = gResp.status;
+        try { lastErrText = await gResp.text(); } catch (e) { lastErrText = ""; }
+
+        // यदि AQ Key ने AI Studio पर 401/403 (ACCESS_TOKEN_TYPE_UNSUPPORTED) दिया -> तुरंत Vertex Express एंडपॉइंट आज़माएँ!
+        if ((gResp.status === 401 || gResp.status === 403) && ei < endpoints.length - 1) {
+          continue;
+        }
+
+        if (gResp.status === 404) {
+          if (ei < endpoints.length - 1) continue;
+          disabledModelMap.set(modelId, Date.now() + 1800000);
+          break;
+        }
+        if (gResp.status === 400 && /API_KEY_INVALID|API key not valid/i.test(lastErrText)) {
+          keyCooldownMap.set(keySlot, Date.now() + 600000);
+          break;
+        }
+        if (gResp.status === 429 || gResp.status >= 500) {
+          const ra = Number(gResp.headers.get("Retry-After") || 0);
+          const cdMs = (ra > 0 ? Math.min(40, ra) : 15) * 1000;
+          keyCooldownMap.set(keySlot, Date.now() + cdMs);
+          modelCooldownMap.set(modelId, Date.now() + cdMs);
+          break;
+        }
+        if (gResp.status === 401 || gResp.status === 403) {
+          keyCooldownMap.set(keySlot, Date.now() + 600000);
+          break;
+        }
+        break;
+      } catch (netErr) {
+        lastStatus = 503;
+        lastErrText = JSON.stringify({ error: "Upstream timeout/network: " + String(netErr && netErr.message ? netErr.message : netErr) });
+        modelCooldownMap.set(modelId, Date.now() + 15000);
+        break;
       }
-      if (gResp.status === 400 && /API_KEY_INVALID|API key not valid/i.test(lastErrText)) {
-        keyCooldownMap.set(keySlot, Date.now() + 600000);
-        continue;
-      }
-      if (gResp.status === 429 || gResp.status >= 500) {
-        const ra = Number(gResp.headers.get("Retry-After") || 0);
-        const cdMs = (ra > 0 ? Math.min(40, ra) : 15) * 1000;
-        keyCooldownMap.set(keySlot, Date.now() + cdMs);
-        modelCooldownMap.set(modelId, Date.now() + cdMs);
-        continue;
-      }
-      if (gResp.status === 401 || gResp.status === 403) {
-        keyCooldownMap.set(keySlot, Date.now() + 600000);
-        continue;
-      }
-      break;
-    } catch (netErr) {
-      lastStatus = 503;
-      lastErrText = JSON.stringify({ error: "Upstream timeout/network: " + String(netErr && netErr.message ? netErr.message : netErr) });
-      modelCooldownMap.set(modelId, Date.now() + 15000);
-      continue;
     }
   }
 
-  return { ok: false, lastStatus, lastErrText, lastModelTried, attempts };
+  return { ok: false, lastStatus, lastErrText, lastModelTried, lastEndpointTag, attempts };
 }
 
 // ==================== 6. MAIN ENTRYPOINT (ASSETS + HEALTH + /fs/ + AUTO-2026 GEMINI PROXY) ====================
@@ -493,31 +568,44 @@ export default {
         // 2) Health Check (/health या /api/health)
         if (pathname === "/health" || pathname === "/api/health") {
           const keyInfo = await collectAll20Keys(env, null, null);
-          return jsonResp(
-            {
-              ok: true,
-              healthy: true,
-              status: "ok",
-              version: "4.0",
-              workerHost: url.host,
-              cors: "ENABLED",
-              assetsBound: !!(env && env.ASSETS),
-              keys: keyInfo.keys.length,
-              keysCount: keyInfo.keys.length,
-              configuredServerKeys: keyInfo.keys.length,
-              matchedSecretNamesCount: keyInfo.matchedVarNames.length,
-              models: FREE_2026_MODELS
-            },
-            200,
-            corsHeaders
-          );
+          const healthObj = {
+            ok: true,
+            healthy: true,
+            status: "ok",
+            version: "4.1",
+            workerHost: url.host,
+            cors: "ENABLED",
+            assetsBound: !!(env && env.ASSETS),
+            keys: keyInfo.keys.length,
+            keysCount: keyInfo.keys.length,
+            configuredServerKeys: keyInfo.keys.length,
+            aizaKeysCount: keyInfo.aizaCount,
+            aq2026KeysCount: keyInfo.aqCount,
+            matchedSecretNamesCount: keyInfo.matchedVarNames.length,
+            models: FREE_2026_MODELS
+          };
+          if (keyInfo.keys.length === 0) {
+            healthObj.safeEnvDiagnostics = keyInfo.envSafeDiag;
+          }
+          return jsonResp(healthObj, 200, corsHeaders);
         }
 
         // 3) Live 20-Key + 2026 Model Diagnostic (/test-live या /api/test-live)
         if (pathname === "/test-live" || pathname === "/api/test-live") {
           const keyInfo = await collectAll20Keys(env, null, null);
           if (!keyInfo.keys.length) {
-            return jsonResp({ ok: false, liveTest: "FAILED", configuredServerKeys: 0, error: "No Gemini API Keys detected in Worker Secrets" }, 500, corsHeaders);
+            return jsonResp(
+              {
+                ok: false,
+                liveTest: "FAILED",
+                version: "4.1",
+                configuredServerKeys: 0,
+                safeEnvDiagnostics: keyInfo.envSafeDiag,
+                error: "No Gemini API Keys detected in Worker Secrets"
+              },
+              500,
+              corsHeaders
+            );
           }
           const testRes = await callGemini20KeyAuto2026Pool(
             keyInfo.keys,
@@ -531,9 +619,12 @@ export default {
               {
                 ok: true,
                 liveTest: "PASSED",
-                version: "4.0",
+                version: "4.1",
                 configuredServerKeys: keyInfo.keys.length,
+                aizaKeysCount: keyInfo.aizaCount,
+                aq2026KeysCount: keyInfo.aqCount,
                 modelUsed: testRes.modelId,
+                endpointUsed: testRes.endpointTag,
                 keySlotUsed: (testRes.keySlot + 1) + "/" + testRes.totalKeys,
                 attempts: testRes.attempts,
                 replyPreview: rawReply.slice(0, 220)
@@ -546,8 +637,12 @@ export default {
             {
               ok: false,
               liveTest: "FAILED",
+              version: "4.1",
               configuredServerKeys: keyInfo.keys.length,
+              aizaKeysCount: keyInfo.aizaCount,
+              aq2026KeysCount: keyInfo.aqCount,
               lastModelTried: testRes.lastModelTried,
+              lastEndpointTried: testRes.lastEndpointTag,
               googleHttpStatus: testRes.lastStatus,
               googleErrorDetail: testRes.lastErrText.slice(0, 500)
             },
@@ -556,13 +651,13 @@ export default {
           );
         }
 
-        // 4) Website Static Assets (आपकी वेबसाइट https://unlimitedgyan.unlimitedgyantest.workers.dev/ सुरक्षित खुलेगी!)
+        // 4) Website Static Assets
         if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
           return await env.ASSETS.fetch(request);
         }
 
         const keyInfoFallback = await collectAll20Keys(env, null, null);
-        return jsonResp({ ok: true, version: "4.0", keys: keyInfoFallback.keys.length, models: FREE_2026_MODELS }, 200, corsHeaders);
+        return jsonResp({ ok: true, version: "4.1", keys: keyInfoFallback.keys.length, models: FREE_2026_MODELS }, 200, corsHeaders);
       }
 
       // ---------- POST GEMINI PROXY ROUTES ----------
@@ -598,7 +693,11 @@ export default {
 
       const keyInfo = await collectAll20Keys(env, request, reqBody);
       if (!keyInfo.keys.length) {
-        return jsonResp({ error: "Cloudflare Worker Secrets में कोई Gemini API Key नहीं मिली!" }, 500, corsHeaders);
+        return jsonResp(
+          { error: "Cloudflare Worker Secrets में कोई Gemini API Key नहीं मिली!", safeEnvDiagnostics: keyInfo.envSafeDiag },
+          500,
+          corsHeaders
+        );
       }
 
       const norm = normalizeGeminiRequest(url, reqBody);
@@ -612,6 +711,7 @@ export default {
         );
         respHeaders.set("Cache-Control", "no-store");
         respHeaders.set("X-UG-Model-Used", res.modelId);
+        respHeaders.set("X-UG-Endpoint", res.endpointTag || "ai-studio");
         respHeaders.set("X-UG-Key-Slot", String(res.keySlot + 1) + "/" + String(res.totalKeys));
         respHeaders.set("X-UG-Keys-Total", String(res.totalKeys));
         if (verifiedUser) respHeaders.set("X-UG-Auth", "Google-RS256-OK");
@@ -631,7 +731,7 @@ export default {
         }
       );
     } catch (err) {
-      return jsonResp({ error: "Fortress Worker v4.0 Error: " + String(err && err.message ? err.message : err) }, 500, corsHeaders);
+      return jsonResp({ error: "Fortress Worker v4.1 Error: " + String(err && err.message ? err.message : err) }, 500, corsHeaders);
     }
   }
 };
