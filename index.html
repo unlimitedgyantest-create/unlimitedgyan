@@ -168,11 +168,13 @@ var BUNDLE_COL = "cloud_code_bundle";
 var CACHE_DB_NAME = "UGT_AutoSync_DB_" + firebaseConfig.projectId;
 var CACHE_STORE = "bundles";
 var CACHE_SCHEMA = 8;
-var BUILD_SYNC_ID = "sync_1796622672217_b3_r101";
+var BUILD_SYNC_ID = "sync_1796631362842_b3_r101";
 var EXPECTED_BASE_VERSION = 3;
 var USE_CLOUD_SHIELD = true;
-var EXPECTED_SHIELD_VERSION = 452;
-var FS_BASE = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(firebaseConfig.projectId) + "/databases/(default)/documents/artifacts/" + encodeURIComponent(APP_ID) + "/public/data/" + encodeURIComponent(BUNDLE_COL) + "/";
+var EXPECTED_SHIELD_VERSION = 460;
+var CF_FS_BASE = "https://unlimitedgyan.unlimitedgyantest.workers.dev/fs/";
+var DIRECT_FS_BASE = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(firebaseConfig.projectId) + "/databases/(default)/documents/artifacts/" + encodeURIComponent(APP_ID) + "/public/data/" + encodeURIComponent(BUNDLE_COL) + "/";
+var FS_BASE = forceFresh ? DIRECT_FS_BASE : CF_FS_BASE;
 var params = new URLSearchParams(window.location.search);
 var targetPageId = (window.__UG_PREVIEW_PAGE_ID__ || params.get("page") || "").replace(/[^a-zA-Z0-9_]/g, "");
 var forceFresh = params.has("fresh") || params.has("nocache");
@@ -253,22 +255,29 @@ return null;
 }
 function decodeFsDoc(json) { if (!json || !json.fields) return null; var out = {}; Object.keys(json.fields).forEach(function (k) { out[k] = decodeFsVal(json.fields[k]); }); return out; }
 async function fsGetDoc(docId, timeoutMs) {
-var url = FS_BASE + encodeURIComponent(docId) + "?key=" + encodeURIComponent(firebaseConfig.apiKey || "");
+var qs = "?key=" + encodeURIComponent(firebaseConfig.apiKey || "");
+var urls = forceFresh ? [DIRECT_FS_BASE + encodeURIComponent(docId) + qs] : [CF_FS_BASE + encodeURIComponent(docId) + qs, DIRECT_FS_BASE + encodeURIComponent(docId) + qs];
+var lastErr = null;
+for (var uIdx = 0; uIdx < urls.length; uIdx++) {
+var isEdge = (urls[uIdx].indexOf(".workers.dev/") !== -1);
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 35000) : null;
+var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, isEdge ? Math.min(9000, timeoutMs || 12000) : (timeoutMs || 35000)) : null;
 try {
-var resp = await fetch(url, ctrl ? { signal: ctrl.signal, cache: "no-store" } : { cache: "no-store" });
+var resp = await fetch(urls[uIdx], ctrl ? { signal: ctrl.signal, cache: "no-store" } : { cache: "no-store" });
 if (resp.status === 404) return null;
-if (!resp.ok) {
+if (resp.ok) return decodeFsDoc(await resp.json());
+if (isEdge && uIdx < urls.length - 1) continue;
 if (resp.status === 403) throw new Error("Firebase Rules की अनुमति नहीं है। कृपया Uploader से Rules Publish करें।");
-if (resp.status === 429) throw new Error("Firebase की दैनिक सीमा (429 Quota) पूरी हो गई है। कृपया थोड़ी देर बाद प्रयास करें।");
-throw new Error("Firebase सर्वर त्रुटि (HTTP " + resp.status + ")");
-}
-return decodeFsDoc(await resp.json());
+if (resp.status === 429) throw new Error("Firebase की दैनिक सीमा (429 Quota) पूरी हो गई है।");
+throw new Error("सर्वर त्रुटि (HTTP " + resp.status + ")");
 } catch (err) {
-if (err && err.name === "AbortError") throw new Error("Firebase सर्वर से जवाब नहीं मिला (Timeout)। इंटरनेट जाँचें।");
+lastErr = err;
+if (isEdge && uIdx < urls.length - 1) continue;
+if (err && err.name === "AbortError") throw new Error("सर्वर से समय पर जवाब नहीं मिला (Timeout)।");
 throw err;
 } finally { if (timer) clearTimeout(timer); }
+}
+throw lastErr || new Error("डेटा लोड नहीं हो सका।");
 }
 function openDB() {
 return new Promise(function (res) {
