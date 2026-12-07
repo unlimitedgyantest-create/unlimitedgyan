@@ -1,16 +1,6 @@
 // ============================================================================
 // UNLIMITED GYAN — 5x TURBO SPEED + LIVE MODEL AUTO-DISCOVERY + 20-KEY WORKER (v4.2)
 // URL: https://unlimitedgyan.unlimitedgyantest.workers.dev/
-//
-// Upgrades in v4.2:
-//  1. Auto-Turbo Thinking Optimizer (thinkingLevel:"MINIMAL" / thinkingBudget:0)
-//     -> Cuts 40-question generation time from 30-84s down to ~4-10s!
-//  2. Live Google Model Auto-Discovery (GET /v1beta/models cached 6h in RAM)
-//     -> Only rotates through 100% REAL live fast Flash/Flash-Lite models on your 20 keys!
-//  3. Smart Non-Cutoff Timeouts (55s non-stream / 30s stream TTFB, max 4 fast attempts)
-//     -> Eliminates premature 22s aborts & 84s "Failed to fetch" 503 crashes!
-//  4. Full 20-Key Pool (AIza... + 2026 AQ....) + Website ASSETS + /fs/ Edge CDN + RS256
-//  5. New GET /models-live + latencyMs benchmark on GET /test-live
 // ============================================================================
 
 const DEFAULT_PROJECT_ID = "unlimited-gyan1";
@@ -18,7 +8,6 @@ const APP_ID = "unlimited-gyan-secure-app";
 const BUNDLE_COL = "cloud_code_bundle";
 const ALLOWED_PUBLIC_PREFIX = "artifacts/unlimited-gyan-secure-app/public/data/";
 
-// यदि कभी live model discovery उपलब्ध न हो, तो केवल सत्यापित तेज़ मॉडल्स का सुरक्षित बैकअप
 const FALLBACK_FAST_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-2.5-flash-lite",
@@ -27,7 +16,6 @@ const FALLBACK_FAST_MODELS = [
   "gemini-3-flash-preview"
 ];
 
-// Paid-Only या बंद हो चुके मॉडल्स को ऑटोमैटिक तेज़ Free पूल पर मोड़ें
 const PAID_OR_DEAD_RE = /^(?:gemini-4-(?:neon|carbon|argon)|gemini-3\.1-pro|gemini-2\.0-flash|gemini-1\.5-|gemini-2\.5-pro)$/i;
 
 let keyRrCursor = 0;
@@ -39,7 +27,6 @@ const ipRateMap = new Map();
 let googleJwksCache = { keys: [], fetchedAt: 0 };
 let liveModelsCache = { list: [], fetchedAt: 0 };
 
-// ==================== 1. 100% CORS-SAFE HEADERS ====================
 function buildCorsHeaders(request) {
   const origin = (request && request.headers && request.headers.get("Origin")) || "";
   const reqHeaders =
@@ -65,7 +52,6 @@ function jsonResp(obj, status, baseHeaders, extraHeaders) {
   });
 }
 
-// ==================== 2. 20-KEY POOL (AIza... + 2026 AQ.... + EXPLICIT + DYNAMIC) ====================
 async function resolveEnvString(val) {
   try {
     if (typeof val === "string") return val;
@@ -188,7 +174,6 @@ async function collectAll20Keys(env, request, reqBody) {
   return { keys: unique, aizaCount, aqCount, matchedVarNames };
 }
 
-// ==================== 3. LIVE GOOGLE MODEL AUTO-DISCOVERY (6h CACHE, ZERO 404s!) ====================
 function scoreFastModel(id) {
   const s = String(id || "").toLowerCase();
   if (s === "gemini-3.5-flash-lite") return 100;
@@ -248,7 +233,6 @@ async function discoverLiveFastModels(keyPool, forceRefresh) {
   return FALLBACK_FAST_MODELS.slice();
 }
 
-// ==================== 4. GOOGLE RS256 JWT VERIFIER ====================
 function base64UrlToBytes(str) {
   const b64 = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
   const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
@@ -296,7 +280,6 @@ async function verifyGoogleFirebaseIdToken(token, projectId) {
   return valid ? { ok: true, uid: payload.sub, email: String(payload.email || "") } : { ok: false, reason: "Invalid signature" };
 }
 
-// ==================== 5. RATE LIMITER & /fs/ EDGE CDN ====================
 function checkEdgeRateLimit(ip, limitPerMin) {
   const now = Date.now();
   if (ipRateMap.size > 5000) {
@@ -377,7 +360,6 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
   return response;
 }
 
-// ==================== 6. AUTO-TURBO THINKING OPTIMIZER + FAST 20-KEY RUNNER ====================
 function normalizeGeminiRequest(url, reqBody) {
   const pathname = url.pathname || "/";
   const isStream =
@@ -416,7 +398,6 @@ function normalizeGeminiRequest(url, reqBody) {
   return { isStream, requestedModel, payload };
 }
 
-// 5x Turbo Speed: यदि क्लाइंट ने thinkingConfig नहीं भेजा, तो Thinking Mode हल्का/बंद करें ताकि 30s की जगह 4-8s में जवाब मिले!
 function buildTurboPayloadForModel(basePayload, modelId) {
   const genCfg = Object.assign({}, (basePayload && basePayload.generationConfig) || {});
   if (!genCfg.thinkingConfig) {
@@ -485,7 +466,6 @@ async function callGemini20KeyTurboPool(keyPool, requestedModel, basePayload, is
   }
   const orderedKeys = readyKeys.concat(coolingKeys);
 
-  // अधिकतम 4 तेज़ प्रयास (न कि 10×2=20!) + 55s Non-Stream / 30s Stream TTFB ताकि बड़ा टेस्ट बीच में कभी न कटे
   const MAX_ATTEMPTS = Math.min(4, Math.max(2, modelQueue.length));
   const reqTimeoutMs = isStream ? 30000 : 55000;
   const action = isStream ? ":streamGenerateContent?alt=sse" : ":generateContent";
@@ -497,7 +477,6 @@ async function callGemini20KeyTurboPool(keyPool, requestedModel, basePayload, is
   let lastEndpointTag = "ai-studio";
 
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
-    // 68 सेकंड से ज़्यादा कुल समय न लें ताकि Cloudflare/Browser कनेक्शन कभी ड्रॉप न हो
     if (i > 0 && (Date.now() - tStart) > 65000) break;
 
     const modelId = modelQueue[i % modelQueue.length];
@@ -515,13 +494,11 @@ async function callGemini20KeyTurboPool(keyPool, requestedModel, basePayload, is
       lastEndpointTag = apiKey.startsWith("AQ.") ? "ai-studio-aq" : "ai-studio-aiza";
       let gResp = await fetchWithTimeout(primaryUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload) }, reqTimeoutMs);
 
-      // यदि 400 आया (जैसे thinkingConfig समर्थित नहीं) -> 0ms में thinkingConfig हटाकर तुरंत retry!
       if (gResp.status === 400 && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
         sendPayload = stripThinkingConfig(sendPayload);
         gResp = await fetchWithTimeout(primaryUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload) }, reqTimeoutMs);
       }
 
-      // केवल 401/403 और AQ Key होने पर ही Vertex Express बैकअप आज़माएँ
       if ((gResp.status === 401 || gResp.status === 403) && apiKey.startsWith("AQ.")) {
         lastEndpointTag = "vertex-express-aq";
         const vxUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(modelId)}${action}`;
@@ -576,7 +553,6 @@ async function callGemini20KeyTurboPool(keyPool, requestedModel, basePayload, is
   return { ok: false, lastStatus, lastErrText, lastModelTried, lastEndpointTag, attempts, latencyMs: Date.now() - tStart };
 }
 
-// ==================== 7. MAIN ENTRYPOINT ====================
 export default {
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request);
