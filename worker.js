@@ -1,18 +1,14 @@
 // ============================================================================
-// UNLIMITED GYAN — v6.1 FULL-GEMINI 20-KEY STUDIO + GENRATE TEST 1x1 ENGINE
+// UNLIMITED GYAN — v6.2 ULTRA GENRATE TEST + 20-KEY STUDIO + ZERO-405 WORKER
 // URL: https://unlimitedgyan.unlimitedgyantest.workers.dev/
-// Upgrades in v6.1:
-//  - NEW POST /studio-page (X-UG-Studio-Page: 1):
-//      * Dedicated 20-Key Pinned Vision OCR + Bilingual + Media BBox route
-//      * Uses ONLY verified sub-1s models first:
-//          1) gemini-3.5-flash-lite (~849ms)
-//          2) gemini-3.1-flash-lite (~956ms)
-//          3) gemini-2.5-flash-lite (~1043ms)
-//          4) gemini-4-hydrogen     (fallback)
-//      * Full 8,192 maxOutputTokens (never truncates multi-question PDF pages)
-//      * 26s smart timeout + 0ms automatic failover to next Key (stride 7)
-//  - Preserves 100% of v6.0: ASSETS hosting, /micro-q (GENRATE TEST 1x1),
-//    /stream, /fs/ Edge CDN, /health, /speed-20key, RS256 Auth, 100% CORS
+// Upgrades in v6.2:
+//  - NEW POST /gt-ultra (X-UG-GT-Ultra: 1):
+//      * Dedicated 20-Key Pinned Route for Chapter Scan, Question Gen,
+//        Master Solutions & Bilingual Grammar/Math Auto-Verification
+//      * Sub-1s models first: 3.5-flash-lite -> 3.1-flash-lite -> 2.5-flash-lite
+//      * Full 8,192 maxOutputTokens + 24s smart timeout + coprime key failover
+//  - Preserves 100% of v6.1: ASSETS hosting, /studio-page, /micro-q, /stream,
+//    /fs/ Edge CDN, /health, /speed-20key, RS256 Auth, 100% CORS, 20-Key Pool
 // ============================================================================
 
 const DEFAULT_PROJECT_ID = "unlimited-gyan1";
@@ -20,21 +16,11 @@ const APP_ID = "unlimited-gyan-secure-app";
 const BUNDLE_COL = "cloud_code_bundle";
 const ALLOWED_PUBLIC_PREFIX = "artifacts/unlimited-gyan-secure-app/public/data/";
 
-// आपके /speed-20key लाइव बेंचमार्क से सत्यापित सबसे तेज़ Free मॉडल्स (Sub-1s सबसे पहले!)
 const SUB_1S_FAST_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
   "gemini-2.5-flash-lite",
   "gemini-4-hydrogen"
-];
-
-const ALL_2026_FAST_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-3.1-flash-lite",
-  "gemini-2.5-flash-lite",
-  "gemini-4-hydrogen",
-  "gemini-3.8-flash",
-  "gemini-3.6-flash"
 ];
 
 const SLOW_OR_PAID_OR_DEAD_RE = /^(?:gemini-4-(?:neon|carbon|argon)|gemini-3\.1-pro|gemini-3-flash-preview|gemini-2\.5-pro|gemini-2\.5-flash$|gemini-2\.0-flash|gemini-1\.5-)/i;
@@ -52,17 +38,17 @@ function buildCorsHeaders(request) {
   const origin = (request && request.headers && request.headers.get("Origin")) || "";
   const reqHeaders =
     (request && request.headers && request.headers.get("Access-Control-Request-Headers")) ||
-    "Content-Type, Authorization, x-goog-api-key, Accept, X-UG-Client, X-UG-Race-Mode, X-UG-Hyper-Shard, X-UG-Key-Index, X-UG-Micro-Shard, X-UG-Studio-Page, Cache-Control";
+    "Content-Type, Authorization, x-goog-api-key, Accept, X-UG-Client, X-UG-Key-Index, X-UG-Micro-Shard, X-UG-Studio-Page, X-UG-GT-Ultra, Cache-Control";
 
   return {
     "Access-Control-Allow-Origin": origin && origin !== "null" ? origin : "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
     "Access-Control-Allow-Headers": reqHeaders,
-    "Access-Control-Expose-Headers": "X-UG-Model-Used, X-UG-Key-Slot, X-UG-Keys-Total, X-UG-Endpoint, X-UG-Latency-Ms, X-UG-TTFB-Ms, X-UG-Racer-Winner, X-UG-Micro-Shard, X-UG-Studio-Page, X-UG-Edge-Cache",
+    "Access-Control-Expose-Headers": "X-UG-Model-Used, X-UG-Key-Slot, X-UG-Keys-Total, X-UG-Latency-Ms, X-UG-TTFB-Ms, X-UG-GT-Ultra, X-UG-Studio-Page, X-UG-Micro-Shard, X-UG-Edge-Cache",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
-    "X-UG-Fortress": "v6.1-20Key-Studio"
+    "X-UG-Fortress": "v6.2-GT-Ultra"
   };
 }
 
@@ -93,7 +79,6 @@ function extractGeminiTokens(rawStr, allowGeneric) {
   if (aiza && aiza.length) aiza.forEach((k) => out.push(k.trim()));
   const aq = s.match(/AQ\.[0-9A-Za-z_.-]{30,120}/g);
   if (aq && aq.length) aq.forEach((k) => out.push(k.trim()));
-
   if (allowGeneric && !out.length) {
     s.split(/[\r\n,;|\s]+/).forEach((part) => {
       const c = part.trim().replace(/^["'`]+|["'`]+$/g, "").trim();
@@ -104,15 +89,9 @@ function extractGeminiTokens(rawStr, allowGeneric) {
 }
 
 function buildExplicitKeyNameCandidates() {
-  const names = [
-    "GEMINI_API_KEY", "GEMINI_API_KEYS", "GEMINI_KEYS_POOL",
-    "GOOGLE_API_KEY", "Gemini_API_Key", "Gemini_API_Keys"
-  ];
+  const names = ["GEMINI_API_KEY", "GEMINI_API_KEYS", "GEMINI_KEYS_POOL", "GOOGLE_API_KEY", "Gemini_API_Key", "Gemini_API_Keys"];
   for (let i = 1; i <= 25; i++) {
-    names.push("Gemini_API_Key_" + i);
-    names.push("GEMINI_API_KEY_" + i);
-    names.push("GEMINI_KEY_" + i);
-    names.push("Gemini_Key_" + i);
+    names.push("Gemini_API_Key_" + i, "GEMINI_API_KEY_" + i, "GEMINI_KEY_" + i, "Gemini_Key_" + i);
   }
   return names;
 }
@@ -120,10 +99,7 @@ function buildExplicitKeyNameCandidates() {
 async function collectAll20Keys(env, request, reqBody) {
   const rawList = [];
   const visited = new Set();
-  const skipSet = new Set([
-    "ASSETS", "ALLOWED_ORIGINS", "STRICT_ORIGIN",
-    "REQUIRE_AUTH", "RATE_LIMIT_PER_MIN", "ALLOW_CLIENT_KEY"
-  ]);
+  const skipSet = new Set(["ASSETS", "ALLOWED_ORIGINS", "STRICT_ORIGIN", "REQUIRE_AUTH", "RATE_LIMIT_PER_MIN", "ALLOW_CLIENT_KEY"]);
 
   try {
     if (env && typeof env === "object") {
@@ -132,25 +108,18 @@ async function collectAll20Keys(env, request, reqBody) {
       try { Object.getOwnPropertyNames(env).forEach((k) => discovered.add(k)); } catch (e) {}
       buildExplicitKeyNameCandidates().forEach((k) => discovered.add(k));
 
-      const sortedNames = Array.from(discovered).sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
-      );
-
+      const sortedNames = Array.from(discovered).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
       for (let i = 0; i < sortedNames.length; i++) {
         const envName = sortedNames[i];
         if (visited.has(envName)) continue;
         visited.add(envName);
-
         const up = String(envName || "").toUpperCase();
         if (skipSet.has(up) || up.includes("FIREBASE")) continue;
-
         let envVal;
         try { envVal = env[envName]; } catch (e) { continue; }
         if (envVal === undefined || envVal === null) continue;
-
         const strVal = await resolveEnvString(envVal);
         if (!strVal) continue;
-
         const isGeminiVar = /GEMINI|GOOGLE_API|GENAI|API_KEY/i.test(up);
         extractGeminiTokens(strVal, isGeminiVar).forEach((t) => rawList.push(t));
       }
@@ -168,20 +137,13 @@ async function collectAll20Keys(env, request, reqBody) {
 
   const unique = [];
   const seen = new Set();
-  let aizaCount = 0;
-  let aqCount = 0;
   for (let j = 0; j < rawList.length; j++) {
     const k = rawList[j];
     if (!k || k.length < 20 || k === "UG_CF_PROXY_ACTIVE") continue;
-    if (!seen.has(k)) {
-      seen.add(k);
-      unique.push(k);
-      if (k.startsWith("AIza")) aizaCount++;
-      else if (k.startsWith("AQ.")) aqCount++;
-    }
+    if (!seen.has(k)) { seen.add(k); unique.push(k); }
     if (unique.length >= 30) break;
   }
-  return { keys: unique, aizaCount, aqCount };
+  return { keys: unique };
 }
 
 // ==================== 3. SUB-1S MODEL RANKER + PINNED 20-KEY ORDER ====================
@@ -191,8 +153,6 @@ function baseSpeedScore(id) {
   if (s === "gemini-3.1-flash-lite") return 98;
   if (s === "gemini-2.5-flash-lite") return 96;
   if (s === "gemini-4-hydrogen") return 88;
-  if (s === "gemini-3.8-flash") return 72;
-  if (s === "gemini-3.6-flash") return 70;
   return 0;
 }
 
@@ -202,12 +162,10 @@ function recordModelSpeed(modelId, ms) {
   modelSpeedMap.set(modelId, prev ? Math.round(prev * 0.65 + ms * 0.35) : Math.round(ms));
 }
 
-function buildFastestModelsOrder(requestedModel, preferSub1sOnly) {
+function buildFastestModelsOrder(requestedModel) {
   const now = Date.now();
-  const sourceList = preferSub1sOnly ? SUB_1S_FAST_MODELS : ALL_2026_FAST_MODELS;
-  const avail = sourceList.filter((m) => !(disabledModelMap.get(m) > now));
-  const pool = avail.length ? avail.slice() : sourceList.slice();
-
+  const avail = SUB_1S_FAST_MODELS.filter((m) => !(disabledModelMap.get(m) > now));
+  const pool = avail.length ? avail.slice() : SUB_1S_FAST_MODELS.slice();
   pool.sort((a, b) => {
     const aCool = (modelCooldownMap.get(a) || 0) > now ? 1 : 0;
     const bCool = (modelCooldownMap.get(b) || 0) > now ? 1 : 0;
@@ -217,13 +175,7 @@ function buildFastestModelsOrder(requestedModel, preferSub1sOnly) {
     if (aMs && bMs && Math.abs(aMs - bMs) > 250) return aMs - bMs;
     return baseSpeedScore(b) - baseSpeedScore(a);
   });
-
-  if (
-    requestedModel &&
-    !SLOW_OR_PAID_OR_DEAD_RE.test(requestedModel) &&
-    pool.includes(requestedModel) &&
-    !((modelCooldownMap.get(requestedModel) || 0) > now)
-  ) {
+  if (requestedModel && !SLOW_OR_PAID_OR_DEAD_RE.test(requestedModel) && pool.includes(requestedModel) && !((modelCooldownMap.get(requestedModel) || 0) > now)) {
     return [requestedModel].concat(pool.filter((m) => m !== requestedModel));
   }
   return pool;
@@ -239,15 +191,11 @@ function pickKeyOrderWithPin(keyPool, pinnedIdx) {
     start = keyRrCursor % total;
     keyRrCursor = (keyRrCursor + 1) % (total * 1000);
   }
-  const ready = [];
-  const cooling = [];
+  const ready = [], cooling = [], used = new Set();
   const stride = total === 20 ? 7 : 1;
-  const used = new Set();
   for (let i = 0; i < total; i++) {
     let idx = (start + i * stride) % total;
-    if (used.has(idx)) {
-      for (let f = 0; f < total; f++) { if (!used.has(f)) { idx = f; break; } }
-    }
+    if (used.has(idx)) { for (let f = 0; f < total; f++) { if (!used.has(f)) { idx = f; break; } } }
     used.add(idx);
     if ((keyCooldownMap.get(idx) || 0) > now) cooling.push(idx);
     else ready.push(idx);
@@ -255,28 +203,20 @@ function pickKeyOrderWithPin(keyPool, pinnedIdx) {
   return ready.concat(cooling);
 }
 
-// ==================== 4. GOOGLE RS256 AUTH + RATE LIMIT + /fs/ EDGE CDN ====================
+// ==================== 4. RS256 AUTH + RATE LIMIT + /fs/ EDGE CDN ====================
 function base64UrlToBytes(str) {
   const b64 = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
-  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-  const bin = atob(padded);
+  const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-function decodeJwtJson(part) {
-  return JSON.parse(new TextDecoder("utf-8").decode(base64UrlToBytes(part)));
-}
-async function fetchGoogleAuthJwks(forceRefresh) {
+function decodeJwtJson(part) { return JSON.parse(new TextDecoder("utf-8").decode(base64UrlToBytes(part))); }
+async function fetchGoogleAuthJwks(force) {
   const now = Date.now();
-  if (!forceRefresh && googleJwksCache.keys.length > 0 && (now - googleJwksCache.fetchedAt) < 3600000) {
-    return googleJwksCache.keys;
-  }
-  const resp = await fetch(
-    "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
-    { cf: { cacheTtl: 3600, cacheEverything: true } }
-  );
-  if (!resp.ok) throw new Error("Google JWK HTTP " + resp.status);
+  if (!force && googleJwksCache.keys.length && (now - googleJwksCache.fetchedAt) < 3600000) return googleJwksCache.keys;
+  const resp = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com", { cf: { cacheTtl: 3600, cacheEverything: true } });
+  if (!resp.ok) throw new Error("JWK HTTP " + resp.status);
   const data = await resp.json();
   const keys = Array.isArray(data && data.keys) ? data.keys : [];
   if (keys.length) googleJwksCache = { keys, fetchedAt: now };
@@ -286,70 +226,46 @@ async function verifyGoogleFirebaseIdToken(token, projectId) {
   const parts = String(token || "").trim().split(".");
   if (parts.length !== 3) return { ok: false, reason: "Invalid JWT" };
   let header, payload;
-  try { header = decodeJwtJson(parts[0]); payload = decodeJwtJson(parts[1]); }
-  catch (e) { return { ok: false, reason: "Malformed JWT" }; }
+  try { header = decodeJwtJson(parts[0]); payload = decodeJwtJson(parts[1]); } catch (e) { return { ok: false, reason: "Malformed JWT" }; }
   if (!header || header.alg !== "RS256" || !header.kid) return { ok: false, reason: "RS256 required" };
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (!payload || payload.aud !== projectId || payload.iss !== "https://securetoken.google.com/" + projectId) {
-    return { ok: false, reason: "Project mismatch" };
-  }
-  if (Number(payload.exp || 0) <= nowSec) return { ok: false, reason: "Token expired" };
+  if (!payload || payload.aud !== projectId || payload.iss !== "https://securetoken.google.com/" + projectId) return { ok: false, reason: "Project mismatch" };
+  if (Number(payload.exp || 0) <= Math.floor(Date.now() / 1000)) return { ok: false, reason: "Expired" };
   let keys = await fetchGoogleAuthJwks(false);
   let jwk = keys.find((k) => k && k.kid === header.kid);
   if (!jwk) { keys = await fetchGoogleAuthJwks(true); jwk = keys.find((k) => k && k.kid === header.kid); }
-  if (!jwk) return { ok: false, reason: "Signing key missing" };
+  if (!jwk) return { ok: false, reason: "Key missing" };
   const cryptoKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cryptoKey, base64UrlToBytes(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
-  return valid ? { ok: true, uid: payload.sub, email: String(payload.email || "") } : { ok: false, reason: "Invalid signature" };
+  return valid ? { ok: true, uid: payload.sub, email: String(payload.email || "") } : { ok: false, reason: "Bad signature" };
 }
 
 function checkEdgeRateLimit(ip, limitPerMin) {
   const now = Date.now();
-  if (ipRateMap.size > 5000) {
-    for (const [k, v] of ipRateMap.entries()) if (v.resetAt <= now) ipRateMap.delete(k);
-  }
+  if (ipRateMap.size > 5000) { for (const [k, v] of ipRateMap.entries()) if (v.resetAt <= now) ipRateMap.delete(k); }
   const cur = ipRateMap.get(ip);
-  if (!cur || cur.resetAt <= now) {
-    ipRateMap.set(ip, { count: 1, resetAt: now + 60000 });
-    return { allowed: true };
-  }
+  if (!cur || cur.resetAt <= now) { ipRateMap.set(ip, { count: 1, resetAt: now + 60000 }); return { allowed: true }; }
   cur.count++;
-  if (cur.count > limitPerMin) {
-    return { allowed: false, retryAfterSec: Math.max(5, Math.ceil((cur.resetAt - now) / 1000)) };
-  }
+  if (cur.count > limitPerMin) return { allowed: false, retryAfterSec: Math.max(5, Math.ceil((cur.resetAt - now) / 1000)) };
   return { allowed: true };
 }
 
 async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
   const rawSubPath = decodeURIComponent(url.pathname.slice(4)).replace(/^\/+|\/+$/g, "");
   if (!rawSubPath || rawSubPath.includes("..")) return jsonResp({ error: "Invalid path" }, 400, corsHeaders);
-
   let docPath = "";
-  if (rawSubPath.startsWith(ALLOWED_PUBLIC_PREFIX)) {
-    docPath = rawSubPath;
-  } else if (/^[a-zA-Z0-9_-]{2,90}$/.test(rawSubPath) && !/vault|secret|private|user|payment/i.test(rawSubPath)) {
-    docPath = ALLOWED_PUBLIC_PREFIX + BUNDLE_COL + "/" + rawSubPath;
-  } else {
-    return jsonResp({ error: "Forbidden document path" }, 403, corsHeaders);
-  }
+  if (rawSubPath.startsWith(ALLOWED_PUBLIC_PREFIX)) docPath = rawSubPath;
+  else if (/^[a-zA-Z0-9_-]{2,90}$/.test(rawSubPath) && !/vault|secret|private|user|payment/i.test(rawSubPath)) docPath = ALLOWED_PUBLIC_PREFIX + BUNDLE_COL + "/" + rawSubPath;
+  else return jsonResp({ error: "Forbidden path" }, 403, corsHeaders);
 
   const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_PROJECT_ID).trim();
   const bypass = url.searchParams.has("fresh") || url.searchParams.has("nocache");
   const qs = new URLSearchParams(url.searchParams);
-  qs.delete("fresh");
-  qs.delete("nocache");
+  qs.delete("fresh"); qs.delete("nocache");
   const fbKey = await resolveEnvString(env && env.FIREBASE_API_KEY);
   if (!qs.get("key") && fbKey) qs.set("key", fbKey.trim());
 
-  const fsUrl =
-    "https://firestore.googleapis.com/v1/projects/" +
-    encodeURIComponent(projectId) +
-    "/databases/(default)/documents/" +
-    docPath +
-    (qs.toString() ? ("?" + qs.toString()) : "");
-
-  const isVolatile = /(?:manifest|registry|bundle)$/i.test(docPath);
-  const edgeTtl = isVolatile ? 45 : 86400;
+  const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + docPath + (qs.toString() ? ("?" + qs.toString()) : "");
+  const edgeTtl = /(?:manifest|registry|bundle)$/i.test(docPath) ? 45 : 86400;
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const cacheKey = new Request("https://ug-edge-cache.internal/fs/" + projectId + "/" + docPath, { method: "GET" });
 
@@ -367,9 +283,7 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
 
   const upstream = await fetch(fsUrl, { method: "GET" });
   if (!upstream.ok) return jsonResp({ error: "Firestore upstream error", status: upstream.status }, upstream.status, corsHeaders);
-
-  const bodyText = await upstream.text();
-  const response = new Response(bodyText, {
+  const response = new Response(await upstream.text(), {
     status: 200,
     headers: Object.assign({}, corsHeaders, {
       "Content-Type": "application/json; charset=utf-8",
@@ -377,64 +291,40 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
       "X-UG-Edge-Cache": "MISS"
     })
   });
-  if (!bypass && cache && ctx && typeof ctx.waitUntil === "function") {
-    try { ctx.waitUntil(cache.put(cacheKey, response.clone())); } catch (e) {}
-  }
+  if (!bypass && cache && ctx && typeof ctx.waitUntil === "function") { try { ctx.waitUntil(cache.put(cacheKey, response.clone())); } catch (e) {} }
   return response;
 }
 
-// ==================== 5. PAYLOAD NORMALIZER + ZERO-THINKING TURBO CONFIG ====================
+// ==================== 5. PAYLOAD NORMALIZER & ZERO-THINKING CONFIG ====================
 function normalizeGeminiRequest(url, reqBody) {
   const pathname = url.pathname || "/";
-  const isStream =
-    pathname.endsWith("/stream") ||
-    url.searchParams.get("stream") === "1" ||
-    /streamGenerateContent/i.test(pathname);
-
+  const isStream = pathname.endsWith("/stream") || url.searchParams.get("stream") === "1" || /streamGenerateContent/i.test(pathname);
   let requestedModel = "";
-  const pathMatch = pathname.match(/\/models\/([^/:]+)/i);
-  if (pathMatch && pathMatch[1]) requestedModel = decodeURIComponent(pathMatch[1]);
+  const pm = pathname.match(/\/models\/([^/:]+)/i);
+  if (pm && pm[1]) requestedModel = decodeURIComponent(pm[1]);
   if (!requestedModel && reqBody && reqBody.model) requestedModel = String(reqBody.model);
   requestedModel = requestedModel.trim().replace(/^models\//i, "");
 
   let payload = null;
   if (reqBody && typeof reqBody.payload === "object" && reqBody.payload) payload = reqBody.payload;
   else if (reqBody && typeof reqBody.body === "object" && reqBody.body) payload = reqBody.body;
-  else if (reqBody && typeof reqBody.request === "object" && reqBody.request) payload = reqBody.request;
-  else if (reqBody && Array.isArray(reqBody.contents)) {
-    payload = Object.assign({}, reqBody);
-    delete payload.model;
-    delete payload.apiKey;
-  } else if (reqBody && typeof reqBody.prompt === "string") {
-    payload = { contents: [{ role: "user", parts: [{ text: reqBody.prompt }] }] };
-  } else {
-    payload = Object.assign({}, reqBody || {});
-    delete payload.model;
-    delete payload.apiKey;
-  }
+  else if (reqBody && Array.isArray(reqBody.contents)) { payload = Object.assign({}, reqBody); delete payload.model; delete payload.apiKey; }
+  else if (reqBody && typeof reqBody.prompt === "string") payload = { contents: [{ role: "user", parts: [{ text: reqBody.prompt }] }] };
+  else { payload = Object.assign({}, reqBody || {}); delete payload.model; delete payload.apiKey; }
 
   if (payload && Array.isArray(payload.contents)) {
-    payload = Object.assign({}, payload, {
-      contents: payload.contents.map((c) => (c && !c.role ? Object.assign({ role: "user" }, c) : c))
-    });
+    payload = Object.assign({}, payload, { contents: payload.contents.map((c) => (c && !c.role ? Object.assign({ role: "user" }, c) : c)) });
   }
   return { isStream, requestedModel, payload };
 }
 
 function buildFastPayloadForModel(basePayload, modelId, tokenCap) {
   const genCfg = Object.assign({}, (basePayload && basePayload.generationConfig) || {});
-  if (tokenCap > 0) {
-    genCfg.maxOutputTokens = Math.min(Number(genCfg.maxOutputTokens || tokenCap), tokenCap);
-  }
-  if (/^gemini-2\.5/i.test(modelId)) {
-    genCfg.thinkingConfig = { thinkingBudget: 0 };
-  } else if (/^gemini-3/i.test(modelId)) {
-    genCfg.thinkingConfig = { thinkingLevel: "MINIMAL", includeThoughts: false };
-  } else if (/^gemini-4-hydrogen/i.test(modelId)) {
-    genCfg.thinkingConfig = { thinkingLevel: "LOW", includeThoughts: false };
-  } else {
-    delete genCfg.thinkingConfig;
-  }
+  if (tokenCap > 0) genCfg.maxOutputTokens = Math.min(Number(genCfg.maxOutputTokens || tokenCap), tokenCap);
+  if (/^gemini-2\.5/i.test(modelId)) genCfg.thinkingConfig = { thinkingBudget: 0 };
+  else if (/^gemini-3/i.test(modelId)) genCfg.thinkingConfig = { thinkingLevel: "MINIMAL", includeThoughts: false };
+  else if (/^gemini-4-hydrogen/i.test(modelId)) genCfg.thinkingConfig = { thinkingLevel: "LOW", includeThoughts: false };
+  else delete genCfg.thinkingConfig;
   return Object.assign({}, basePayload, { generationConfig: genCfg });
 }
 
@@ -444,21 +334,19 @@ function stripThinkingConfig(payload) {
   return Object.assign({}, payload, { generationConfig: genCfg });
 }
 
-// ==================== 6. PINNED 20-KEY FAST RUNNER (/micro-q & /studio-page) ====================
+// ==================== 6. PINNED 20-KEY FAST RUNNER (/gt-ultra, /studio-page, /micro-q) ====================
 async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinnedKeyIdx, opts) {
   opts = opts || {};
   const tStart = Date.now();
-  const tokenCap = opts.tokenCap || 2048;
-  const firstTimeoutMs = opts.firstTimeoutMs || 11000;
-  const retryTimeoutMs = opts.retryTimeoutMs || 18000;
+  const tokenCap = opts.tokenCap || 8192;
+  const firstTimeoutMs = opts.firstTimeoutMs || 24000;
+  const retryTimeoutMs = opts.retryTimeoutMs || 30000;
   const maxAttempts = opts.maxAttempts || 4;
 
-  const rankedModels = buildFastestModelsOrder(requestedModel, true);
+  const rankedModels = buildFastestModelsOrder(requestedModel);
   const orderedKeys = pickKeyOrderWithPin(keyPool, pinnedKeyIdx);
 
-  let lastStatus = 503;
-  let lastErrText = "";
-  let lastModel = rankedModels[0];
+  let lastStatus = 503, lastErrText = "", lastModel = rankedModels[0];
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const modelId = rankedModels[attempt % rankedModels.length];
@@ -467,8 +355,7 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
     lastModel = modelId;
 
     const ctrl = new AbortController();
-    const timeoutMs = attempt === 0 ? firstTimeoutMs : retryTimeoutMs;
-    const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs);
+    const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, attempt === 0 ? firstTimeoutMs : retryTimeoutMs);
     const rStart = Date.now();
 
     try {
@@ -498,12 +385,8 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
         return {
           ok: true,
           response: new Response(bodyTxt, { status: 200, headers: gResp.headers }),
-          modelId,
-          keySlot,
-          totalKeys: keyPool.length,
-          attempts: attempt + 1,
-          latencyMs: Date.now() - tStart,
-          ttfbMs: dt
+          modelId, keySlot, totalKeys: keyPool.length, attempts: attempt + 1,
+          latencyMs: Date.now() - tStart, ttfbMs: dt
         };
       }
 
@@ -511,21 +394,14 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
       try { lastErrText = await gResp.text(); } catch (e) { lastErrText = ""; }
       clearTimeout(tm);
 
-      if (lastStatus === 404) {
-        disabledModelMap.set(modelId, Date.now() + 1800000);
-        continue;
-      }
+      if (lastStatus === 404) { disabledModelMap.set(modelId, Date.now() + 1800000); continue; }
       if (lastStatus === 429 || lastStatus >= 500) {
         const ra = Number(gResp.headers.get("Retry-After") || 0);
-        const cdMs = (ra > 0 ? Math.min(30, ra) : 12) * 1000;
-        keyCooldownMap.set(keySlot, Date.now() + cdMs);
+        keyCooldownMap.set(keySlot, Date.now() + (ra > 0 ? Math.min(30, ra) : 12) * 1000);
         modelCooldownMap.set(modelId, Date.now() + 8000);
         continue;
       }
-      if (lastStatus === 401 || lastStatus === 403) {
-        keyCooldownMap.set(keySlot, Date.now() + 600000);
-        continue;
-      }
+      if (lastStatus === 401 || lastStatus === 403) { keyCooldownMap.set(keySlot, Date.now() + 600000); continue; }
       break;
     } catch (err) {
       clearTimeout(tm);
@@ -534,75 +410,50 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
       modelCooldownMap.set(modelId, Date.now() + 8000);
     }
   }
-
   return { ok: false, lastStatus, lastErrText, lastModelTried: lastModel, attempts: maxAttempts, latencyMs: Date.now() - tStart };
 }
 
-// ==================== 7. 0ms PARALLEL MODEL RACING (STANDARD / STREAM CALLS) ====================
+// ==================== 7. 0ms PARALLEL MODEL RACING (/stream & standard) ====================
 async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStream, pinnedKeyIdx) {
   const tStart = Date.now();
-  const rankedModels = buildFastestModelsOrder(requestedModel, true);
+  const rankedModels = buildFastestModelsOrder(requestedModel);
   const orderedKeys = pickKeyOrderWithPin(keyPool, pinnedKeyIdx);
-
-  const totalRacers = Math.min(4, Math.max(2, rankedModels.length));
+  const totalRacers = Math.min(3, Math.max(2, rankedModels.length));
   const racerSpecs = [];
   for (let i = 0; i < totalRacers; i++) {
     const keySlot = orderedKeys[i % orderedKeys.length];
-    racerSpecs.push({
-      racerIdx: i,
-      modelId: rankedModels[i % rankedModels.length],
-      keySlot,
-      apiKey: keyPool[keySlot],
-      delayMs: i < 2 ? 0 : (i === 2 ? 2200 : 5000),
-      started: false
-    });
+    racerSpecs.push({ racerIdx: i, modelId: rankedModels[i % rankedModels.length], keySlot, apiKey: keyPool[keySlot], delayMs: i < 2 ? 0 : 2200, started: false });
   }
 
   return await new Promise((resolve) => {
-    let settled = false;
-    let finishedCount = 0;
-    let lastStatus = 503;
-    let lastErrText = "";
-    let lastModelTried = racerSpecs[0].modelId;
-    const controllers = [];
-    const timers = [];
-
-    function cleanupOthers(winnerIdx) {
+    let settled = false, finishedCount = 0, lastStatus = 503, lastErrText = "", lastModelTried = racerSpecs[0].modelId;
+    const controllers = [], timers = [];
+    function cleanupOthers(wIdx) {
       timers.forEach((tm) => clearTimeout(tm));
-      controllers.forEach((c, idx) => {
-        if (idx !== winnerIdx && c) { try { c.abort(); } catch (e) {} }
-      });
+      controllers.forEach((c, idx) => { if (idx !== wIdx && c) { try { c.abort(); } catch (e) {} } });
     }
-
     function markFailed(spec, status, errText) {
       if (settled) return;
       finishedCount++;
       if (status) lastStatus = status;
       if (errText) lastErrText = errText;
       lastModelTried = spec.modelId;
-
-      if (finishedCount >= 2 && finishedCount < racerSpecs.length) {
-        racerSpecs.forEach((sp) => { if (!sp.started) startRacer(sp); });
-      }
+      if (finishedCount >= 2 && finishedCount < racerSpecs.length) racerSpecs.forEach((sp) => { if (!sp.started) startRacer(sp); });
       if (finishedCount >= racerSpecs.length) {
-        settled = true;
-        cleanupOthers(-1);
+        settled = true; cleanupOthers(-1);
         resolve({ ok: false, lastStatus, lastErrText, lastModelTried, attempts: finishedCount, latencyMs: Date.now() - tStart });
       }
     }
-
     async function executeRacer(spec) {
       const rStart = Date.now();
       const ctrl = new AbortController();
       controllers[spec.racerIdx] = ctrl;
-      const killTm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, isStream ? 32000 : 45000);
+      const killTm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, isStream ? 32000 : 42000);
       timers.push(killTm);
-
       const action = isStream ? ":streamGenerateContent?alt=sse" : ":generateContent";
       const primaryUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(spec.modelId)}${action}`;
       const hdrs = { "Content-Type": "application/json", "x-goog-api-key": spec.apiKey };
       let sendPayload = buildFastPayloadForModel(basePayload, spec.modelId, 0);
-
       try {
         let gResp = await fetch(primaryUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
         if (!settled && gResp.status === 400 && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
@@ -616,103 +467,46 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
           gResp = await fetch(vxUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
         }
         if (settled) { try { if (gResp.body) gResp.body.cancel(); } catch (e) {} clearTimeout(killTm); return; }
-
         if (!gResp.ok) {
-          const st = gResp.status;
-          let txt = "";
-          try { txt = await gResp.text(); } catch (e) {}
+          const st = gResp.status; let txt = ""; try { txt = await gResp.text(); } catch (e) {}
           if (st === 404) disabledModelMap.set(spec.modelId, Date.now() + 1800000);
-          else if (st === 429 || st >= 500) {
-            const ra = Number(gResp.headers.get("Retry-After") || 0);
-            keyCooldownMap.set(spec.keySlot, Date.now() + (ra > 0 ? Math.min(35, ra) : 14) * 1000);
-            modelCooldownMap.set(spec.modelId, Date.now() + 10000);
-          } else if (st === 401 || st === 403) {
-            keyCooldownMap.set(spec.keySlot, Date.now() + 600000);
-          }
-          clearTimeout(killTm);
-          markFailed(spec, st, txt);
-          return;
+          else if (st === 429 || st >= 500) { keyCooldownMap.set(spec.keySlot, Date.now() + 14000); modelCooldownMap.set(spec.modelId, Date.now() + 10000); }
+          else if (st === 401 || st === 403) keyCooldownMap.set(spec.keySlot, Date.now() + 600000);
+          clearTimeout(killTm); markFailed(spec, st, txt); return;
         }
-
         if (isStream && gResp.body && typeof gResp.body.getReader === "function") {
           const reader = gResp.body.getReader();
           const first = await reader.read();
           clearTimeout(killTm);
           if (settled) { try { reader.cancel(); } catch (e) {} return; }
-          if (first.done || !first.value || first.value.byteLength === 0) {
-            try { reader.cancel(); } catch (e) {}
-            markFailed(spec, 503, '{"error":"Empty SSE stream"}');
-            return;
-          }
-          settled = true;
-          cleanupOthers(spec.racerIdx);
+          if (first.done || !first.value || first.value.byteLength === 0) { try { reader.cancel(); } catch (e) {} markFailed(spec, 503, '{"error":"Empty stream"}'); return; }
+          settled = true; cleanupOthers(spec.racerIdx);
           const ttfbMs = Date.now() - rStart;
           recordModelSpeed(spec.modelId, ttfbMs);
-          keyCooldownMap.delete(spec.keySlot);
-          modelCooldownMap.delete(spec.modelId);
-
+          keyCooldownMap.delete(spec.keySlot); modelCooldownMap.delete(spec.modelId);
           const winnerStream = new ReadableStream({
-            start(controller) { controller.enqueue(first.value); },
-            async pull(controller) {
-              try {
-                const step = await reader.read();
-                if (step.done) controller.close();
-                else controller.enqueue(step.value);
-              } catch (e) { try { controller.close(); } catch (e2) {} }
-            },
+            start(c) { c.enqueue(first.value); },
+            async pull(c) { try { const step = await reader.read(); if (step.done) c.close(); else c.enqueue(step.value); } catch (e) { try { c.close(); } catch (e2) {} } },
             cancel() { try { reader.cancel(); } catch (e) {} try { ctrl.abort(); } catch (e) {} }
           });
-
-          resolve({
-            ok: true,
-            response: new Response(winnerStream, { status: 200, headers: gResp.headers }),
-            modelId: spec.modelId,
-            keySlot: spec.keySlot,
-            totalKeys: keyPool.length,
-            attempts: finishedCount + 1,
-            latencyMs: Date.now() - tStart,
-            ttfbMs
-          });
+          resolve({ ok: true, response: new Response(winnerStream, { status: 200, headers: gResp.headers }), modelId: spec.modelId, keySlot: spec.keySlot, totalKeys: keyPool.length, latencyMs: Date.now() - tStart, ttfbMs });
           return;
         }
-
         const fullBody = await gResp.text();
         clearTimeout(killTm);
         if (settled) return;
-        settled = true;
-        cleanupOthers(spec.racerIdx);
-        const totalMs = Date.now() - rStart;
-        recordModelSpeed(spec.modelId, totalMs);
-        keyCooldownMap.delete(spec.keySlot);
-        modelCooldownMap.delete(spec.modelId);
-
-        resolve({
-          ok: true,
-          response: new Response(fullBody, { status: 200, headers: gResp.headers }),
-          modelId: spec.modelId,
-          keySlot: spec.keySlot,
-          totalKeys: keyPool.length,
-          attempts: finishedCount + 1,
-          latencyMs: Date.now() - tStart,
-          ttfbMs: totalMs
-        });
+        settled = true; cleanupOthers(spec.racerIdx);
+        const dt = Date.now() - rStart;
+        recordModelSpeed(spec.modelId, dt);
+        keyCooldownMap.delete(spec.keySlot); modelCooldownMap.delete(spec.modelId);
+        resolve({ ok: true, response: new Response(fullBody, { status: 200, headers: gResp.headers }), modelId: spec.modelId, keySlot: spec.keySlot, totalKeys: keyPool.length, latencyMs: Date.now() - tStart, ttfbMs: dt });
       } catch (err) {
         clearTimeout(killTm);
-        if (settled) return;
-        markFailed(spec, 503, JSON.stringify({ error: String(err && err.message ? err.message : err) }));
+        if (!settled) markFailed(spec, 503, JSON.stringify({ error: String(err && err.message ? err.message : err) }));
       }
     }
-
-    function startRacer(spec) {
-      if (settled || spec.started) return;
-      spec.started = true;
-      executeRacer(spec);
-    }
-
-    racerSpecs.forEach((spec) => {
-      if (spec.delayMs === 0) startRacer(spec);
-      else timers.push(setTimeout(() => startRacer(spec), spec.delayMs));
-    });
+    function startRacer(spec) { if (!settled && !spec.started) { spec.started = true; executeRacer(spec); } }
+    racerSpecs.forEach((sp) => { if (sp.delayMs === 0) startRacer(sp); else timers.push(setTimeout(() => startRacer(sp), sp.delayMs)); });
   });
 }
 
@@ -722,35 +516,25 @@ export default {
     const corsHeaders = buildCorsHeaders(request);
 
     try {
-      if (request.method === "OPTIONS") {
-        return new Response(null, { status: 204, headers: corsHeaders });
-      }
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
       const url = new URL(request.url);
       const pathname = url.pathname || "/";
       const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_PROJECT_ID).trim();
 
       if (request.method === "GET") {
-        if (pathname.startsWith("/fs/")) {
-          return await handleEdgeFirestore(request, env, ctx, url, corsHeaders);
-        }
+        if (pathname.startsWith("/fs/")) return await handleEdgeFirestore(request, env, ctx, url, corsHeaders);
 
         if (pathname === "/health" || pathname === "/api/health") {
           const keyInfo = await collectAll20Keys(env, null, null);
           const lb = {};
           modelSpeedMap.forEach((v, k) => { lb[k] = v + "ms"; });
           return jsonResp({
-            ok: true,
-            healthy: true,
-            status: "ok",
-            version: "6.1-20key-studio",
-            workerHost: url.host,
-            cors: "ENABLED",
-            assetsBound: !!(env && env.ASSETS),
-            keys: keyInfo.keys.length,
-            configuredServerKeys: keyInfo.keys.length,
+            ok: true, healthy: true, status: "ok", version: "6.2-gt-ultra",
+            workerHost: url.host, cors: "ENABLED", assetsBound: !!(env && env.ASSETS),
+            keys: keyInfo.keys.length, configuredServerKeys: keyInfo.keys.length,
             sub1sFastModels: SUB_1S_FAST_MODELS,
-            routes: ["/studio-page", "/micro-q", "/stream", "/fs/", "/health", "/speed-20key"],
+            routes: ["/gt-ultra", "/studio-page", "/micro-q", "/stream", "/fs/", "/health", "/speed-20key"],
             speedLeaderboard: lb
           }, 200, corsHeaders);
         }
@@ -758,29 +542,24 @@ export default {
         if (pathname === "/speed-20key" || pathname === "/test-live") {
           const keyInfo = await collectAll20Keys(env, null, null);
           if (!keyInfo.keys.length) return jsonResp({ ok: false, error: "No Gemini API Keys found" }, 500, corsHeaders);
-          const sample1Q = {
-            contents: [{ role: "user", parts: [{ text: "Return ONLY JSON: {\"ok\":true}" }] }],
-            generationConfig: { responseMimeType: "application/json", maxOutputTokens: 32, temperature: 0 }
-          };
+          const sample = { contents: [{ role: "user", parts: [{ text: 'Return JSON: {"ok":true}' }] }], generationConfig: { responseMimeType: "application/json", maxOutputTokens: 32, temperature: 0 } };
           const bench = await Promise.all(SUB_1S_FAST_MODELS.map(async (m, idx) => {
             const t0 = Date.now();
-            const r = await callGeminiPinned20Key([keyInfo.keys[idx % keyInfo.keys.length]], m, sample1Q, 0, { tokenCap: 64, firstTimeoutMs: 10000, maxAttempts: 1 });
+            const r = await callGeminiPinned20Key([keyInfo.keys[idx % keyInfo.keys.length]], m, sample, 0, { tokenCap: 64, firstTimeoutMs: 10000, maxAttempts: 1 });
             return { model: m, ok: r.ok, latencyMs: Date.now() - t0, status: r.ok ? 200 : r.lastStatus };
           }));
-          return jsonResp({ ok: bench.some((b) => b.ok), version: "6.1-20key-studio", configuredServerKeys: keyInfo.keys.length, bench }, 200, corsHeaders);
+          return jsonResp({ ok: bench.some((b) => b.ok), version: "6.2-gt-ultra", configuredServerKeys: keyInfo.keys.length, bench }, 200, corsHeaders);
         }
 
-        if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
-          return await env.ASSETS.fetch(request);
-        }
+        if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") return await env.ASSETS.fetch(request);
         const ki = await collectAll20Keys(env, null, null);
-        return jsonResp({ ok: true, version: "6.1-20key-studio", keys: ki.keys.length, sub1sFastModels: SUB_1S_FAST_MODELS }, 200, corsHeaders);
+        return jsonResp({ ok: true, version: "6.2-gt-ultra", keys: ki.keys.length, sub1sFastModels: SUB_1S_FAST_MODELS }, 200, corsHeaders);
       }
 
       if (request.method !== "POST") return jsonResp({ error: "Method Not Allowed" }, 405, corsHeaders);
 
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-      const maxRpm = Math.max(80, Number((env && env.RATE_LIMIT_PER_MIN) || 800));
+      const maxRpm = Math.max(100, Number((env && env.RATE_LIMIT_PER_MIN) || 900));
       const rl = checkEdgeRateLimit(clientIp, maxRpm);
       if (!rl.allowed) return jsonResp({ error: "Too Many Requests" }, 429, corsHeaders, { "Retry-After": String(rl.retryAfterSec) });
 
@@ -800,29 +579,27 @@ export default {
       if (rawText.length > 14 * 1024 * 1024) return jsonResp({ error: "Payload too large" }, 413, corsHeaders);
 
       let reqBody;
-      try { reqBody = JSON.parse(rawText); }
-      catch (e) { return jsonResp({ error: "Invalid JSON body" }, 400, corsHeaders); }
+      try { reqBody = JSON.parse(rawText); } catch (e) { return jsonResp({ error: "Invalid JSON body" }, 400, corsHeaders); }
 
       const keyInfo = await collectAll20Keys(env, request, reqBody);
-      if (!keyInfo.keys.length) return jsonResp({ error: "Cloudflare Worker Secrets में कोई Gemini API Key नहीं मिली!" }, 500, corsHeaders);
+      if (!keyInfo.keys.length) return jsonResp({ error: "No Gemini API Key configured in Cloudflare Secrets" }, 500, corsHeaders);
 
       const norm = normalizeGeminiRequest(url, reqBody);
       const pinHdr = request.headers.get("X-UG-Key-Index");
       const pinnedKeyIdx = (pinHdr !== null && /^\d+$/.test(pinHdr.trim())) ? parseInt(pinHdr.trim(), 10) : null;
+      const isGtUltra = request.headers.get("X-UG-GT-Ultra") === "1" || pathname === "/gt-ultra";
       const isStudioPage = request.headers.get("X-UG-Studio-Page") === "1" || pathname === "/studio-page";
       const isMicroShard = request.headers.get("X-UG-Micro-Shard") === "1" || pathname === "/micro-q";
 
       let res;
-      if (isStudioPage) {
-        // 🎬 20-KEY BILINGUAL STUDIO PAGE ROUTE (Full 8192 Tokens + Vision OCR + Sub-1s Models + 26s Timeout)
+      if (isGtUltra || isStudioPage) {
         res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, {
           tokenCap: 8192,
-          firstTimeoutMs: 26000,
-          retryTimeoutMs: 32000,
+          firstTimeoutMs: 24000,
+          retryTimeoutMs: 30000,
           maxAttempts: 4
         });
       } else if (isMicroShard) {
-        // ⚡ GENRATE TEST 20-KEY 1x1 MICRO ROUTE (2048 Tokens + 11s Fast Failover)
         res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, {
           tokenCap: 2048,
           firstTimeoutMs: 11000,
@@ -835,35 +612,26 @@ export default {
 
       if (res.ok) {
         const respHeaders = new Headers(corsHeaders);
-        respHeaders.set(
-          "Content-Type",
-          res.response.headers.get("Content-Type") || (norm.isStream && !isStudioPage && !isMicroShard ? "text/event-stream; charset=utf-8" : "application/json; charset=utf-8")
-        );
+        respHeaders.set("Content-Type", res.response.headers.get("Content-Type") || (norm.isStream && !isGtUltra && !isStudioPage && !isMicroShard ? "text/event-stream; charset=utf-8" : "application/json; charset=utf-8"));
         respHeaders.set("Cache-Control", "no-store");
         respHeaders.set("X-UG-Model-Used", res.modelId);
         respHeaders.set("X-UG-Key-Slot", String(res.keySlot + 1) + "/" + String(res.totalKeys));
         respHeaders.set("X-UG-Keys-Total", String(res.totalKeys));
         respHeaders.set("X-UG-Latency-Ms", String(res.latencyMs));
         respHeaders.set("X-UG-TTFB-Ms", String(res.ttfbMs || res.latencyMs));
+        if (isGtUltra) respHeaders.set("X-UG-GT-Ultra", "1");
         if (isStudioPage) respHeaders.set("X-UG-Studio-Page", "1");
         if (isMicroShard) respHeaders.set("X-UG-Micro-Shard", "1");
         if (verifiedUser) respHeaders.set("X-UG-Auth", "Google-RS256-OK");
         return new Response(res.response.body, { status: 200, headers: respHeaders });
       }
 
-      return new Response(
-        res.lastErrText || JSON.stringify({ error: "All 20 keys busy", lastModelTried: res.lastModelTried }),
-        {
-          status: res.lastStatus,
-          headers: Object.assign({}, corsHeaders, {
-            "Content-Type": "application/json; charset=utf-8",
-            "Retry-After": "6",
-            "X-UG-Last-Model": res.lastModelTried
-          })
-        }
-      );
+      return new Response(res.lastErrText || JSON.stringify({ error: "All 20 keys busy", lastModelTried: res.lastModelTried }), {
+        status: res.lastStatus,
+        headers: Object.assign({}, corsHeaders, { "Content-Type": "application/json; charset=utf-8", "Retry-After": "6", "X-UG-Last-Model": res.lastModelTried })
+      });
     } catch (err) {
-      return jsonResp({ error: "Fortress Worker v6.1 Error: " + String(err && err.message ? err.message : err) }, 500, corsHeaders);
+      return jsonResp({ error: "Fortress Worker v6.2 Error: " + String(err && err.message ? err.message : err) }, 500, corsHeaders);
     }
   }
 };
