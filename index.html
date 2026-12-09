@@ -87,7 +87,12 @@ var el = document.createElement("div");
 el.id = "ug-zero-flash-curtain";
 el.setAttribute("data-ug-new-loader", "v5");
 el.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 38%,#0f1c36 0%,#020617 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#fff;font-family:Inter,Arial,sans-serif;text-align:center;padding:24px;transition:opacity 0.16s ease;";
-el.innerHTML = '<div style="font-size:27px;font-weight:900;letter-spacing:0.6px;line-height:1.1;"><span style="color:#ffffff;">Unlimited </span><span style="color:#38bdf8;">Gyan</span></div><div style="position:relative;width:74px;height:74px;display:flex;align-items:center;justify-content:center;"><div style="position:absolute;inset:0;border-radius:50%;border:2.5px solid rgba(56,189,248,0.16);border-top-color:#38bdf8;border-right-color:rgba(56,189,248,0.55);animation:ugZeroFlashSpin 1s linear infinite;box-shadow:0 0 26px rgba(56,189,248,0.25);"></div><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="5.5" rx="1.6"></rect><rect x="3" y="9.25" width="18" height="5.5" rx="1.6"></rect><rect x="3" y="15.5" width="18" height="5.5" rx="1.6"></rect><circle cx="7" cy="5.75" r="0.9" fill="#38bdf8"></circle><circle cx="7" cy="12" r="0.9" fill="#38bdf8"></circle><circle cx="7" cy="18.25" r="0.9" fill="#38bdf8"></circle><line x1="11" y1="5.75" x2="17" y2="5.75"></line><line x1="11" y1="12" x2="17" y2="12"></line><line x1="11" y1="18.25" x2="17" y2="18.25"></line></svg></div>';
+var savedLogo0 = ""; try { var rawL0 = String(localStorage.getItem("ug_brand_logo_src_v1") || "").trim(); if (rawL0 && !/^blob:/i.test(rawL0)) savedLogo0 = rawL0; } catch (e) {}
+var imgD0 = savedLogo0 ? "block" : "none";
+var fbD0 = savedLogo0 ? "none" : "flex";
+var src0 = savedLogo0 ? (" src=\"" + savedLogo0.replace(/"/g, "&quot;") + "\"") : "";
+var err0 = "this.style.display=\"none\";var f=document.getElementById(\"ug-loader-brand-fb\");if(f)f.style.display=\"flex\";";
+el.innerHTML = "<div style=\"font-size:28px;font-weight:900;letter-spacing:0.8px;line-height:1.15;text-shadow:0 0 18px rgba(56,189,248,0.55),0 0 32px rgba(251,191,36,0.28);\"><span style=\"color:#ffffff;\">Unlimited </span><span style=\"color:#38bdf8;\">Gyan</span></div><div style=\"position:relative;width:104px;height:104px;display:flex;align-items:center;justify-content:center;\"><div style=\"position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,0.38) 0%,rgba(251,191,36,0.18) 52%,transparent 74%);filter:blur(8px);pointer-events:none;\"></div><div style=\"position:absolute;inset:0;border-radius:50%;border:2.8px solid rgba(56,189,248,0.18);border-top-color:#38bdf8;border-right-color:#fbbf24;animation:ugZeroFlashSpin 1.1s linear infinite;box-shadow:0 0 28px rgba(56,189,248,0.45);\"></div><img id=\"ug-loader-brand-img\"" + src0 + " alt=\"Unlimited Gyan\" onerror=\"" + err0 + "\" style=\"display:" + imgD0 + ";width:76px;height:76px;border-radius:50%;object-fit:cover;position:relative;z-index:2;border:2px solid rgba(251,191,36,0.85);box-shadow:0 0 24px rgba(56,189,248,0.65),0 0 42px rgba(251,191,36,0.32);background:#0b1324;\" /><div id=\"ug-loader-brand-fb\" style=\"display:" + fbD0 + ";position:relative;z-index:2;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1e3a8a 0%,#0b1324 78%);border:2.2px solid #fbbf24;box-shadow:0 0 22px rgba(56,189,248,0.55);align-items:center;justify-content:center;flex-direction:column;color:#fde68a;font-weight:900;font-size:19px;letter-spacing:1px;\"><span>UG</span><span style=\"font-size:7px;color:#7dd3fc;letter-spacing:0.6px;margin-top:1px;\">UNLIMITED GYAN</span></div></div>";
 document.documentElement.appendChild(el);
 }
 setTimeout(function () {
@@ -155,8 +160,9 @@ loadChainWithTimeout(["https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.p
 <body>
 <div id="root">
 <div id="ug-cloud-loader-ui" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(circle at 50% 38%,#0f1c36 0%,#020617 72%);color:#fff;padding:24px;text-align:center;font-family:Inter,Arial,sans-serif;">
-<div style="font-size:27px;font-weight:900;letter-spacing:0.6px;line-height:1.1;"><span style="color:#ffffff;">Unlimited </span><span style="color:#38bdf8;">Gyan</span></div>
-<div style="position:relative;width:74px;height:74px;display:flex;align-items:center;justify-content:center;"><div style="position:absolute;inset:0;border-radius:50%;border:2.5px solid rgba(56,189,248,0.16);border-top-color:#38bdf8;border-right-color:rgba(56,189,248,0.55);animation:ugSpin 1s linear infinite;box-shadow:0 0 26px rgba(56,189,248,0.25);"></div><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="5.5" rx="1.6"></rect><rect x="3" y="9.25" width="18" height="5.5" rx="1.6"></rect><rect x="3" y="15.5" width="18" height="5.5" rx="1.6"></rect><circle cx="7" cy="5.75" r="0.9" fill="#38bdf8"></circle><circle cx="7" cy="12" r="0.9" fill="#38bdf8"></circle><circle cx="7" cy="18.25" r="0.9" fill="#38bdf8"></circle><line x1="11" y1="5.75" x2="17" y2="5.75"></line><line x1="11" y1="12" x2="17" y2="12"></line><line x1="11" y1="18.25" x2="17" y2="18.25"></line></svg></div>
+<div style="font-size:28px;font-weight:900;letter-spacing:0.8px;line-height:1.15;text-shadow:0 0 18px rgba(56,189,248,0.55),0 0 32px rgba(251,191,36,0.28);"><span style="color:#ffffff;">Unlimited </span><span style="color:#38bdf8;">Gyan</span></div>
+<div style="position:relative;width:104px;height:104px;display:flex;align-items:center;justify-content:center;"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,0.38) 0%,rgba(251,191,36,0.18) 52%,transparent 74%);filter:blur(8px);pointer-events:none;"></div><div style="position:absolute;inset:0;border-radius:50%;border:2.8px solid rgba(56,189,248,0.18);border-top-color:#38bdf8;border-right-color:#fbbf24;animation:ugSpin 1.1s linear infinite;box-shadow:0 0 28px rgba(56,189,248,0.45);"></div><img id="ug-boot-brand-img" alt="Unlimited Gyan" style="display:none;width:76px;height:76px;border-radius:50%;object-fit:cover;position:relative;z-index:2;border:2px solid rgba(251,191,36,0.85);box-shadow:0 0 24px rgba(56,189,248,0.65);" /><div id="ug-boot-brand-fb" style="position:relative;z-index:2;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1e3a8a 0%,#0b1324 78%);border:2.2px solid #fbbf24;box-shadow:0 0 22px rgba(56,189,248,0.55);display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fde68a;font-weight:900;font-size:19px;letter-spacing:1px;"><span>UG</span><span style="font-size:7px;color:#7dd3fc;letter-spacing:0.6px;margin-top:1px;">UNLIMITED GYAN</span></div></div>
+<script>(function(){try{var u=localStorage.getItem("ug_brand_logo_src_v1");if(u&&!/^blob:/i.test(u)){var im=document.getElementById("ug-boot-brand-img"),fb=document.getElementById("ug-boot-brand-fb");if(im){im.onerror=function(){im.style.display="none";if(fb)fb.style.display="flex";};im.src=u;im.style.display="block";}if(fb)fb.style.display="none";}}catch(e){}})();</script>
 </div>
 </div>
 <script>
@@ -168,16 +174,16 @@ var BUNDLE_COL = "cloud_code_bundle";
 var CACHE_DB_NAME = "UGT_AutoSync_DB_" + firebaseConfig.projectId;
 var CACHE_STORE = "bundles";
 var CACHE_SCHEMA = 8;
-var BUILD_SYNC_ID = "sync_1796635544833_b3_r101";
+var BUILD_SYNC_ID = "sync_1796834310613_b3_r101";
 var EXPECTED_BASE_VERSION = 3;
 var USE_CLOUD_SHIELD = true;
-var EXPECTED_SHIELD_VERSION = 464;
-var CF_FS_BASE = "https://unlimitedgyan.unlimitedgyantest.workers.dev/fs/";
-var DIRECT_FS_BASE = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(firebaseConfig.projectId) + "/databases/(default)/documents/artifacts/" + encodeURIComponent(APP_ID) + "/public/data/" + encodeURIComponent(BUNDLE_COL) + "/";
-var FS_BASE = forceFresh ? DIRECT_FS_BASE : CF_FS_BASE;
+var EXPECTED_SHIELD_VERSION = 536;
 var params = new URLSearchParams(window.location.search);
 var targetPageId = (window.__UG_PREVIEW_PAGE_ID__ || params.get("page") || "").replace(/[^a-zA-Z0-9_]/g, "");
 var forceFresh = params.has("fresh") || params.has("nocache");
+var CF_FS_BASE = "https://unlimitedgyan.unlimitedgyantest.workers.dev/fs/";
+var DIRECT_FS_BASE = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(firebaseConfig.projectId) + "/databases/(default)/documents/artifacts/" + encodeURIComponent(APP_ID) + "/public/data/" + encodeURIComponent(BUNDLE_COL) + "/";
+var FS_BASE = forceFresh ? DIRECT_FS_BASE : CF_FS_BASE;
 var skipPatches = (params.has("safe") || params.has("nopatch") || params.has("oldbase"));
 var useBackup = params.has("backup");
 window.__UG_UPDATE_ERRORS__ = [];
@@ -565,24 +571,76 @@ await Promise.all(ps);
 }
 return out.join("");
 }
+function detectFastBootTier() {
+try {
+if (params.get("tier") === "full") return "full";
+if (params.get("tier") === "student") return "student";
+var savedRole = String(localStorage.getItem("ug_user_role_cache_v1") || "").toLowerCase();
+if (savedRole === "master" || savedRole === "admin") return "full";
+var mEm = String(MAIN_MASTER_EMAIL || "").toLowerCase();
+if (mEm) {
+var fbRaw = String(localStorage.getItem("firebase:authUser:" + (firebaseConfig.apiKey || "") + ":[DEFAULT]") || "").toLowerCase();
+var devRaw = String(localStorage.getItem("ug_device_autologin_v1_" + (firebaseConfig.projectId || "default")) || "").toLowerCase();
+if (fbRaw.indexOf(mEm) !== -1 || devRaw.indexOf(mEm) !== -1) return "full";
+}
+} catch (e) {}
+return "student";
+}
+var ACTIVE_SHIELD_TIER = detectFastBootTier();
+window.__UG_SHIELD_TIER__ = ACTIVE_SHIELD_TIER;
+function startMasterAdminAutoUpgradeWatcher() {
+if (ACTIVE_SHIELD_TIER === "full") return;
+var checked = 0;
+var iv = setInterval(function () {
+checked++; if (checked > 40) { clearInterval(iv); return; }
+try {
+var u = window.__UG_MAIN_AUTH_USER__;
+var em = String((u && u.email) || "").trim().toLowerCase();
+var mEm = String(MAIN_MASTER_EMAIL || "").trim().toLowerCase();
+var sb = document.querySelector("aside");
+var sbTxt = sb ? String(sb.textContent || "") : "";
+var isMasterOrAdmin = (em && mEm && em === mEm) || /admin\s*id\s*provider|test\s*generator\s*simulator|manage\s*&\s*remove/i.test(sbTxt);
+if (isMasterOrAdmin) {
+clearInterval(iv);
+localStorage.setItem("ug_user_role_cache_v1", (em && mEm && em === mEm) ? "master" : "admin");
+if (!sessionStorage.getItem("ug_tier_upgraded_once")) {
+sessionStorage.setItem("ug_tier_upgraded_once", "1");
+window.location.reload();
+}
+}
+} catch (e) {}
+}, 700);
+}
 async function loadAndMountCloudPermanentShield(shieldDoc) {
 if (!USE_CLOUD_SHIELD) return false;
 try {
-var cached = forceFresh ? null : await idbGet("cloud_permanent_shield_v1");
+var cacheKey = "cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1";
+var cached = forceFresh ? null : await idbGet(cacheKey);
 var chosen = null;
 var liveShieldVer = Number((shieldDoc && shieldDoc.shieldVersion) || 0);
 if (!forceFresh && cached && typeof cached.jsCode === "string" && cached.jsCode.trim() && (!liveShieldVer || Number(cached.shieldVersion) === liveShieldVer)) {
 chosen = cached;
-} else if (shieldDoc && shieldDoc.isChunked && Number(shieldDoc.chunkCount) > 0) {
+} else if (ACTIVE_SHIELD_TIER === "student") {
+var stuUrl = "https://unlimitedgyan.unlimitedgyantest.workers.dev/shield-bundle?tier=student" + (liveShieldVer ? ("&v=" + liveShieldVer) : "");
+var stuResp = await fetch(stuUrl, { cache: forceFresh ? "no-store" : "default" }).catch(function () { return null; });
+if (stuResp && stuResp.ok) {
+var sj = await stuResp.json();
+if (sj && sj.ok && typeof sj.jsCode === "string" && sj.jsCode.trim()) {
+chosen = { shieldVersion: Number(sj.shieldVersion || liveShieldVer || 1), cssText: String(sj.cssText || ""), jsCode: String(sj.jsCode || "") };
+await idbSet(cacheKey, chosen);
+}
+}
+}
+if (!chosen && shieldDoc && shieldDoc.isChunked && Number(shieldDoc.chunkCount) > 0) {
 var rawJoined = await fetchShieldChunksBatched(shieldDoc.chunkPrefix || "shield_chunk_", shieldDoc.chunkCount);
 var parsedSh = JSON.parse(rawJoined);
 if (parsedSh && typeof parsedSh.jsCode === "string" && parsedSh.jsCode.trim()) {
 chosen = { shieldVersion: liveShieldVer || 1, cssText: String(parsedSh.cssText || ""), jsCode: String(parsedSh.jsCode || "") };
-await idbSet("cloud_permanent_shield_v1", chosen);
+await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", chosen);
 }
 } else if (shieldDoc && typeof shieldDoc.jsCode === "string" && shieldDoc.jsCode.trim()) {
 chosen = { shieldVersion: liveShieldVer || 1, cssText: String(shieldDoc.cssText || ""), jsCode: String(shieldDoc.jsCode || "") };
-await idbSet("cloud_permanent_shield_v1", chosen);
+await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", chosen);
 } else if (cached && typeof cached.jsCode === "string" && cached.jsCode.trim()) {
 chosen = cached;
 }
@@ -663,7 +721,7 @@ await reactWait; await mountBaseBundle(pData.payloadObj); return;
 }
 var activeManId = useBackup ? "backup_manifest" : "manifest", activePref = useBackup ? "backup_chunk_" : "chunk_", activeKey = useBackup ? "backup_base_bundle" : "base_bundle";
 var preCachedBase = forceFresh ? null : await idbGet(activeKey);
-var preCachedShield = forceFresh ? null : await idbGet("cloud_permanent_shield_v1");
+var preCachedShield = forceFresh ? null : await idbGet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1");
 var savedSyncTag = forceFresh ? "" : String((await idbGet("last_build_sync_id")) || "");
 var sameBuildSync = !!(savedSyncTag && savedSyncTag.indexOf(BUILD_SYNC_ID) === 0);
 var canInstantCacheBoot = !!(sameBuildSync && preCachedBase && preCachedBase.schema === CACHE_SCHEMA && preCachedBase.payloadStr && (!USE_CLOUD_SHIELD || (preCachedShield && preCachedShield.jsCode && Number(preCachedShield.shieldVersion || 0) >= EXPECTED_SHIELD_VERSION)));
@@ -688,9 +746,9 @@ if (bgSh && Number(bgSh.shieldVersion) > Number((preCachedShield && preCachedShi
 var updatedOk = false;
 if (bgSh.isChunked && Number(bgSh.chunkCount) > 0) {
 var jRaw = await fetchShieldChunksBatched(bgSh.chunkPrefix || "shield_chunk_", bgSh.chunkCount).catch(function () { return ""; });
-if (jRaw) { var ps = JSON.parse(jRaw); if (ps && ps.jsCode) { await idbSet("cloud_permanent_shield_v1", { shieldVersion: Number(bgSh.shieldVersion), cssText: String(ps.cssText || ""), jsCode: String(ps.jsCode || "") }); updatedOk = true; } }
+if (jRaw) { var ps = JSON.parse(jRaw); if (ps && ps.jsCode) { await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", { shieldVersion: Number(bgSh.shieldVersion), cssText: String(ps.cssText || ""), jsCode: String(ps.jsCode || "") }); updatedOk = true; } }
 } else if (bgSh.jsCode) {
-await idbSet("cloud_permanent_shield_v1", { shieldVersion: Number(bgSh.shieldVersion), cssText: String(bgSh.cssText || ""), jsCode: String(bgSh.jsCode || "") }); updatedOk = true;
+await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", { shieldVersion: Number(bgSh.shieldVersion), cssText: String(bgSh.cssText || ""), jsCode: String(bgSh.jsCode || "") }); updatedOk = true;
 }
 if (updatedOk && !sessionStorage.getItem("ug_sh_reloaded_" + bgSh.shieldVersion)) {
 try { sessionStorage.setItem("ug_sh_reloaded_" + bgSh.shieldVersion, "1"); } catch (e) {}
@@ -728,7 +786,7 @@ regItems = (Array.isArray(cReg) && cReg.length) ? cReg : EMBEDDED_LINKED_ITEMS;
 var enabledPatches = (regItems || []).filter(function (it) { return it && it.mode === "patch" && it.enabled !== false && it.id; });
 var liveVerTag = BUILD_SYNC_ID + "_live_" + (manifest && manifest.version ? manifest.version : EXPECTED_BASE_VERSION) + "_sh_" + (shieldDoc && shieldDoc.shieldVersion ? shieldDoc.shieldVersion : EXPECTED_SHIELD_VERSION);
 var lastSync = await idbGet("last_build_sync_id"); if (lastSync !== liveVerTag) { await idbClear(); await idbSet("last_build_sync_id", liveVerTag); }
-if (window.__UG_LOADED_SHIELD_OBJ__ && window.__UG_LOADED_SHIELD_OBJ__.jsCode) { await idbSet("cloud_permanent_shield_v1", window.__UG_LOADED_SHIELD_OBJ__); }
+if (window.__UG_LOADED_SHIELD_OBJ__ && window.__UG_LOADED_SHIELD_OBJ__.jsCode) { await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", window.__UG_LOADED_SHIELD_OBJ__); }
 var cachedLocal = forceFresh ? null : await idbGet(activeKey);
 var hasCache = !!(cachedLocal && cachedLocal.schema === CACHE_SCHEMA && cachedLocal.payloadStr);
 var baseData = null;
@@ -785,6 +843,7 @@ isolatedDesktopCount: deferredPatchesByMode.desktop.length
 };
 window.addEventListener("resize", function () { void syncDeviceScopedChanges(getLiveSensedDeviceMode()); });
 window.addEventListener("orientationchange", function () { setTimeout(function () { void syncDeviceScopedChanges(getLiveSensedDeviceMode()); }, 120); });
+startMasterAdminAutoUpgradeWatcher();
 var bs = document.getElementById("ug-boot-loader-style"); if (bs && !document.getElementById("ug-cloud-loader-ui")) bs.remove();
 if (baseData && baseData.payloadStr) {
 setTimeout(function () { if (!document.getElementById("ug-cloud-loader-ui")) { var bs2 = document.getElementById("ug-boot-loader-style"); if (bs2) bs2.remove(); void idbSet("last_good_base", { schema: CACHE_SCHEMA, version: baseData.version, payloadStr: baseData.payloadStr, savedAt: Date.now() }); } }, 2500);
