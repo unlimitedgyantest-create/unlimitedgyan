@@ -1,28 +1,25 @@
 // ============================================================================
-// UNLIMITED GYAN — v7.0 ALL-IN-ONE FORTRESS WORKER (0 SYNTAX ERRORS)
+// UNLIMITED GYAN — v7.1 ALL-IN-ONE FORTRESS WORKER (0 SYNTAX ERRORS)
 // URL: https://unlimitedgyan.unlimitedgyantest.workers.dev/
 //
-// Included Upgrades in v7.0 (ALL Previous Updates 100% Preserved):
-//  1. Dual-Delivery Mobile OTP (/auth/send-otp):
-//     - Sends via 2Factor.in / Fast2SMS / MSG91 AND simultaneously emails the
-//       EXACT SAME 6-digit OTP to the student's linked Gmail (Brevo/Resend)!
-//     - Never blocks login if phone call-blocker blocks 2Factor voice call.
-//  2. Server-Side Password Reset on OTP Verify (/auth/verify-otp & /auth/verify-email-otp):
-//     - Updates Firebase password directly on the server via Admin REST API
-//       (`accounts:update`) when optional `newPassword` is provided.
-//     - Email OTP supports both `email_directory` AND existing/Google Firebase accounts.
-//  3. Same-Origin Firebase Auth Reverse Proxy (`/__/auth/*` & `/__/firebase/*`):
-//     - Permanently fixes Android Chrome & iOS Safari `popup-closed-by-user` Google Login.
-//     - Rewrites `firebaseapp.com` Set-Cookie domain cleanly for same-origin session persistence.
-//  4. All Previous Updates Preserved 100%:
-//     - 20-Key Gemini Pool (AIza + 2026 AQ. + Secrets Store) + Sub-1s Models
-//     - /gt-ultra, /studio-page, /micro-q, /stream (0ms Parallel Race), /speed-20key
-//     - Student Mobile Lite Tier (~110 KB Brotli) + Full Tier (/shield-bundle, /diagnose-shield)
-//     - Role-Aware HTML Auto-Rescue + Static Asset Edge Cache + Early Preconnect
-//     - /fs/ Edge Firestore CDN Proxy + Google RS256 Auth + Rate Limiter + 100% CORS
+// New Upgrades in v7.1 (ALL v7.0 Features 100% Preserved):
+//  1. 403 PERMISSION_DENIED Permanent Auto-Bypass:
+//     - Automatically quarantines any 401/403 dead key for 6 hours.
+//     - Keeps trying healthy keys on the #1 LIVE model (`gemini-3.5-flash-lite`)
+//       instead of switching to 404/503 models when a single key fails!
+//     - Up to 10-key failover per request + direct Vertex AI cache for AQ. keys.
+//  2. Dead `gemini-2.5-flash-lite` (404) Removed & Auto-Remapped to `gemini-3.5-flash-lite`.
+//  3. NEW `/check-20keys` Live Scanner Route:
+//     - Tests ALL 20 configured keys in parallel (~1s) against `gemini-3.5-flash-lite`
+//       and reports exact working vs 403-blocked slots + auto-quarantines bad keys.
+//  4. All Previous v7.0 Updates Preserved 100%:
+//     - Same-Origin Google Auth Proxy (`/__/auth/*` & `/__/firebase/*`)
+//     - Dual-Delivery Mobile + Email OTP + Server Password Reset (`/auth/*`)
+//     - Student Mobile Lite + Full Shield (`/shield-bundle`, `/diagnose-shield`)
+//     - /gt-ultra, /studio-page, /micro-q, /stream, /fs/, /health, /speed-20key
 // ============================================================================
 
-const WORKER_VERSION = "7.0-otp-dual-google-fix";
+const WORKER_VERSION = "7.1-403-auto-bypass-20key-scanner";
 const DEFAULT_PROJECT_ID = "unlimited-gyan1";
 const APP_ID = "unlimited-gyan-secure-app";
 const BUNDLE_COL = "cloud_code_bundle";
@@ -32,28 +29,30 @@ const ALLOWED_PUBLIC_PREFIX = "artifacts/unlimited-gyan-secure-app/public/data/"
 const FULL_SHIELD_DOC_ID = "permanent_shield_bundle";
 const STUDENT_LITE_SHIELD_DOC_ID = "permanent_shield_student_lite";
 
-// सत्यापित Sub-1s सबसे तेज़ Free 2026 Gemini मॉडल्स
+// केवल सक्रिय व सत्यापित 2026 मॉडल्स (`gemini-2.5-flash-lite` 404 होने के कारण हटाया गया)
 const SUB_1S_FAST_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
-  "gemini-2.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
   "gemini-4-hydrogen"
 ];
 
 const ALL_2026_FAST_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
-  "gemini-2.5-flash-lite",
-  "gemini-4-hydrogen",
   "gemini-3.8-flash",
-  "gemini-3.6-flash"
+  "gemini-3.6-flash",
+  "gemini-4-hydrogen"
 ];
 
-const SLOW_OR_PAID_OR_DEAD_RE = /^(?:gemini-4-(?:neon|carbon|argon)|gemini-3\.1-pro|gemini-3-flash-preview|gemini-2\.5-pro|gemini-2\.5-flash$|gemini-2\.0-flash|gemini-1\.5-)/i;
+const SLOW_OR_PAID_OR_DEAD_RE = /^(?:gemini-4-(?:neon|carbon|argon)|gemini-3\.1-pro|gemini-3-flash-preview|gemini-2\.5-pro|gemini-2\.5-flash(?:-lite)?$|gemini-2\.0-flash|gemini-1\.5-)/i;
 
-// इन-मेमोरी हेल्थ व रेट-लिमिट स्टेट
+// इन-मेमोरी हेल्थ, 403-ब्लैकलिस्ट व रेट-लिमिट स्टेट
 let keyRrCursor = 0;
 const keyCooldownMap = new Map();
+const keyDead403Map = new Map();
+const keyPreferVertexSet = new Set();
 const modelCooldownMap = new Map();
 const disabledModelMap = new Map();
 const modelSpeedMap = new Map();
@@ -184,7 +183,7 @@ async function collectAll20Keys(env, request, reqBody) {
         if (!strVal) continue;
 
         const isGeminiVar = /GEMINI|GOOGLE_API|GENAI|API_KEY/i.test(up);
-        extractGeminiTokens(strVal, isGeminiVar).forEach((t) => rawList.push(t));
+        extractGeminiTokens(strVal, isGeminiVar).forEach((t) => rawList.push({ token: t, envName }));
       }
     }
   } catch (e) {}
@@ -193,27 +192,29 @@ async function collectAll20Keys(env, request, reqBody) {
     if (String((env && env.ALLOW_CLIENT_KEY) || "true").toLowerCase() !== "false" && request) {
       const hKey = String(request.headers.get("x-goog-api-key") || "").trim();
       const bKey = reqBody && reqBody.apiKey ? String(reqBody.apiKey).trim() : "";
-      extractGeminiTokens(hKey, true).forEach((t) => rawList.push(t));
-      extractGeminiTokens(bKey, true).forEach((t) => rawList.push(t));
+      extractGeminiTokens(hKey, true).forEach((t) => rawList.push({ token: t, envName: "client_header" }));
+      extractGeminiTokens(bKey, true).forEach((t) => rawList.push({ token: t, envName: "client_body" }));
     }
   } catch (e) {}
 
   const unique = [];
+  const meta = [];
   const seen = new Set();
   let aizaCount = 0;
   let aqCount = 0;
   for (let j = 0; j < rawList.length; j++) {
-    const k = rawList[j];
+    const k = rawList[j].token;
     if (!k || k.length < 20 || k === "UG_CF_PROXY_ACTIVE") continue;
     if (!seen.has(k)) {
       seen.add(k);
       unique.push(k);
+      meta.push({ slot: unique.length, envName: rawList[j].envName, mask: k.slice(0, 7) + "..." + k.slice(-4) });
       if (k.startsWith("AIza")) aizaCount++;
       else if (k.startsWith("AQ.")) aqCount++;
     }
     if (unique.length >= 30) break;
   }
-  return { keys: unique, aizaCount, aqCount };
+  return { keys: unique, meta, aizaCount, aqCount };
 }
 
 // ============================================================================
@@ -241,7 +242,6 @@ async function handleFirebaseAuthReverseProxy(request, env, url) {
   const upstream = await fetch(targetUrl, init);
   const respHeaders = new Headers(upstream.headers);
 
-  // यदि firebaseapp.com से कोई Set-Cookie डोमेन आए तो उसे Same-Origin (workers.dev) के लिए साफ़ करें
   try {
     const setCookies = typeof upstream.headers.getSetCookie === "function"
       ? upstream.headers.getSetCookie()
@@ -365,7 +365,7 @@ async function getOtpHmacSecret(env, sa) {
   if (explicit && explicit.length >= 16) return explicit;
   if (sa && sa.private_key) return "ug_otp_" + String(sa.private_key).slice(20, 96);
   const k1 = await resolveEnvString(env && (env.SMS_2FACTOR_API_KEY || env.RESEND_API_KEY || env.BREVO_API_KEY));
-  return "ug_otp_fallback_" + (k1 || "default_secret_key_v70");
+  return "ug_otp_fallback_" + (k1 || "default_secret_key_v71");
 }
 
 async function signRs256Jwt(privateKeyPem, payloadObj) {
@@ -591,7 +591,6 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
   const otp = generateSecure6DigitOtp();
   const linkedEmail = String(dirDoc.email || "").trim().toLowerCase();
 
-  // Dual Delivery: Mobile SMS/Voice + Linked Gmail Instant Backup समानांतर भेजें
   const [smsRes, mailRes] = await Promise.all([
     sendIndianSmsOtp(env, phone10, otp).catch((e) => ({ ok: false, error: String(e) })),
     linkedEmail && linkedEmail.includes("@")
@@ -990,7 +989,6 @@ async function serveAssetsWithShieldRescue(request, env, url) {
   const assetResp = await env.ASSETS.fetch(request);
   const ct = String(assetResp.headers.get("Content-Type") || "").toLowerCase();
 
-  // JS/CSS/Images/Fonts को Cloudflare व ब्राउज़र में स्मार्ट कैश दें
   if (!ct.includes("text/html")) {
     if (assetResp.ok && /(?:javascript|css|image\/|font\/|woff2|svg)/i.test(ct)) {
       const staticHdrs = new Headers(assetResp.headers);
@@ -1006,7 +1004,6 @@ async function serveAssetsWithShieldRescue(request, env, url) {
   const isFresh = url.searchParams.has("fresh") || url.searchParams.has("nocache");
   let outHtml = html;
 
-  // 0ms TLS Preconnect (Firebase + CDN कनेक्शन HTML पढ़ते समय ही तैयार)
   if (outHtml.indexOf('rel="preconnect" href="https://firestore.googleapis.com"') === -1 && /<head[^>]*>/i.test(outHtml)) {
     const preconnectHtml =
       '\n<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>' +
@@ -1035,16 +1032,15 @@ async function serveAssetsWithShieldRescue(request, env, url) {
 }
 
 // ============================================================================
-// 5. SUB-1S MODEL RANKER + PINNED 20-KEY ORDER
+// 5. SUB-1S MODEL RANKER + 403-QUARANTINE SMART 20-KEY ORDER
 // ============================================================================
 function baseSpeedScore(id) {
   const s = String(id || "").toLowerCase();
   if (s === "gemini-3.5-flash-lite") return 100;
-  if (s === "gemini-3.1-flash-lite") return 98;
-  if (s === "gemini-2.5-flash-lite") return 96;
-  if (s === "gemini-4-hydrogen") return 88;
-  if (s === "gemini-3.8-flash") return 72;
-  if (s === "gemini-3.6-flash") return 70;
+  if (s === "gemini-3.1-flash-lite") return 92;
+  if (s === "gemini-3.8-flash") return 84;
+  if (s === "gemini-3.6-flash") return 80;
+  if (s === "gemini-4-hydrogen") return 76;
   return 0;
 }
 
@@ -1091,17 +1087,18 @@ function pickKeyOrderWithPin(keyPool, pinnedIdx) {
     start = keyRrCursor % total;
     keyRrCursor = (keyRrCursor + 1) % (total * 1000);
   }
-  const ready = [], cooling = [], stride = total === 20 ? 7 : 1, used = new Set();
+  const ready = [], cooling = [], dead403 = [], stride = total === 20 ? 7 : 1, used = new Set();
   for (let i = 0; i < total; i++) {
     let idx = (start + i * stride) % total;
     if (used.has(idx)) {
       for (let f = 0; f < total; f++) { if (!used.has(f)) { idx = f; break; } }
     }
     used.add(idx);
-    if ((keyCooldownMap.get(idx) || 0) > now) cooling.push(idx);
+    if ((keyDead403Map.get(idx) || 0) > now) dead403.push(idx);
+    else if ((keyCooldownMap.get(idx) || 0) > now) cooling.push(idx);
     else ready.push(idx);
   }
-  return ready.concat(cooling);
+  return ready.concat(cooling).concat(dead403);
 }
 
 // ============================================================================
@@ -1209,7 +1206,7 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
 
   const edgeTtl = isShieldDoc ? 0 : (isVolatile ? 15 : 3600);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request("https://ug-edge-cache.internal/fs-v70/" + projectId + "/" + docPath, { method: "GET" });
+  const cacheKey = new Request("https://ug-edge-cache.internal/fs-v71/" + projectId + "/" + docPath, { method: "GET" });
 
   if (!bypass && edgeTtl > 0 && cache) {
     try {
@@ -1244,7 +1241,7 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
 }
 
 // ============================================================================
-// 7. GEMINI PAYLOAD NORMALIZER + PINNED 20-KEY & PARALLEL RACE RUNNERS
+// 7. GEMINI PAYLOAD NORMALIZER + SMART 403-BYPASS 20-KEY & PARALLEL RACE RUNNERS
 // ============================================================================
 function normalizeGeminiRequest(url, reqBody) {
   const pathname = url.pathname || "/";
@@ -1287,22 +1284,48 @@ function stripThinkingConfig(payload) {
   return Object.assign({}, payload, { generationConfig: genCfg });
 }
 
+async function fetchGeminiWithVertexSmart(apiKey, keySlot, modelId, sendPayload, actionSuffix, signal) {
+  const hdrs = { "Content-Type": "application/json", "x-goog-api-key": apiKey };
+  const glUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}${actionSuffix}`;
+  const vxUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(modelId)}${actionSuffix}`;
+
+  const tryVertexFirst = apiKey.startsWith("AQ.") && keyPreferVertexSet.has(keySlot);
+  let urlA = tryVertexFirst ? vxUrl : glUrl;
+  let gResp = await fetch(urlA, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal });
+
+  if (gResp.status === 400 && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
+    try { await gResp.text(); } catch (e) {}
+    sendPayload = stripThinkingConfig(sendPayload);
+    gResp = await fetch(urlA, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal });
+  }
+
+  if (!tryVertexFirst && (gResp.status === 401 || gResp.status === 403) && apiKey.startsWith("AQ.")) {
+    try { await gResp.text(); } catch (e) {}
+    gResp = await fetch(vxUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal });
+    if (gResp.ok) keyPreferVertexSet.add(keySlot);
+  }
+  return gResp;
+}
+
 async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinnedKeyIdx, opts) {
   opts = opts || {};
   const tStart = Date.now();
   const tokenCap = opts.tokenCap || 2048;
-  const firstTimeoutMs = opts.firstTimeoutMs || 11000;
-  const retryTimeoutMs = opts.retryTimeoutMs || 18000;
-  const maxAttempts = opts.maxAttempts || 4;
+  const firstTimeoutMs = opts.firstTimeoutMs || 14000;
+  const retryTimeoutMs = opts.retryTimeoutMs || 22000;
+  const maxAttempts = opts.maxAttempts || Math.min(10, Math.max(5, keyPool.length));
 
   const rankedModels = buildFastestModelsOrder(requestedModel, true);
   const orderedKeys = pickKeyOrderWithPin(keyPool, pinnedKeyIdx);
 
   let lastStatus = 503, lastErrText = "", lastModel = rankedModels[0];
+  let modelIdx = 0;
+  let keyIdx = 0;
+  let sameModel429s = 0;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const modelId = rankedModels[attempt % rankedModels.length];
-    const keySlot = orderedKeys[attempt % orderedKeys.length];
+    const modelId = rankedModels[modelIdx % rankedModels.length];
+    const keySlot = orderedKeys[keyIdx % orderedKeys.length];
     const apiKey = keyPool[keySlot];
     lastModel = modelId;
 
@@ -1311,21 +1334,8 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
     const rStart = Date.now();
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
-      const hdrs = { "Content-Type": "application/json", "x-goog-api-key": apiKey };
-      let sendPayload = buildFastPayloadForModel(basePayload, modelId, tokenCap);
-
-      let gResp = await fetch(url, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
-      if (gResp.status === 400 && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
-        try { await gResp.text(); } catch (e) {}
-        sendPayload = stripThinkingConfig(sendPayload);
-        gResp = await fetch(url, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
-      }
-      if ((gResp.status === 401 || gResp.status === 403) && apiKey.startsWith("AQ.")) {
-        try { await gResp.text(); } catch (e) {}
-        const vxUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(modelId)}:generateContent`;
-        gResp = await fetch(vxUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
-      }
+      const sendPayload = buildFastPayloadForModel(basePayload, modelId, tokenCap);
+      const gResp = await fetchGeminiWithVertexSmart(apiKey, keySlot, modelId, sendPayload, ":generateContent", ctrl.signal);
 
       if (gResp.ok) {
         const bodyTxt = await gResp.text();
@@ -1333,9 +1343,11 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
         const dt = Date.now() - rStart;
         recordModelSpeed(modelId, dt);
         keyCooldownMap.delete(keySlot);
+        keyDead403Map.delete(keySlot);
         modelCooldownMap.delete(modelId);
         return {
-          ok: true, response: new Response(bodyTxt, { status: 200, headers: gResp.headers }),
+          ok: true,
+          response: new Response(bodyTxt, { status: 200, headers: gResp.headers }),
           modelId, keySlot, totalKeys: keyPool.length, attempts: attempt + 1,
           latencyMs: Date.now() - tStart, ttfbMs: dt
         };
@@ -1345,20 +1357,41 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
       try { lastErrText = await gResp.text(); } catch (e) { lastErrText = ""; }
       clearTimeout(tm);
 
-      if (lastStatus === 404) { disabledModelMap.set(modelId, Date.now() + 1800000); continue; }
-      if (lastStatus === 429 || lastStatus >= 500) {
-        const ra = Number(gResp.headers.get("Retry-After") || 0);
-        keyCooldownMap.set(keySlot, Date.now() + (ra > 0 ? Math.min(30, ra) : 12) * 1000);
-        modelCooldownMap.set(modelId, Date.now() + 8000);
+      // ✅ 401/403 (PERMISSION_DENIED): केवल खराब Key को 6 घंटे क्वारंटाइन करें — #1 वर्किंग मॉडल (3.5-flash-lite) पर ही अगली Key आज़माएँ!
+      if (lastStatus === 401 || lastStatus === 403) {
+        keyDead403Map.set(keySlot, Date.now() + 6 * 3600 * 1000);
+        keyIdx++;
         continue;
       }
-      if (lastStatus === 401 || lastStatus === 403) { keyCooldownMap.set(keySlot, Date.now() + 600000); continue; }
+      // ✅ 404 (बंद मॉडल): मॉडल को डिसेबल कर अगली मॉडल पर वही सही Key आज़माएँ
+      if (lastStatus === 404) {
+        disabledModelMap.set(modelId, Date.now() + 3600000);
+        modelIdx++;
+        continue;
+      }
+      // ✅ 429 (Rate Limit): पहले अगली स्वस्थ Key पर वही वर्किंग मॉडल आज़माएँ
+      if (lastStatus === 429) {
+        const ra = Number(gResp.headers.get("Retry-After") || 0);
+        keyCooldownMap.set(keySlot, Date.now() + (ra > 0 ? Math.min(30, ra) : 14) * 1000);
+        keyIdx++;
+        sameModel429s++;
+        if (sameModel429s >= 2) { modelIdx++; sameModel429s = 0; }
+        continue;
+      }
+      // ✅ 500/503 (मॉडल ओवरलोड): अगले मॉडल + अगली Key पर जाएँ
+      if (lastStatus >= 500) {
+        modelCooldownMap.set(modelId, Date.now() + 15000);
+        modelIdx++;
+        keyIdx++;
+        continue;
+      }
       break;
     } catch (err) {
       clearTimeout(tm);
       lastStatus = 503;
       lastErrText = JSON.stringify({ error: String(err && err.message ? err.message : err) });
-      modelCooldownMap.set(modelId, Date.now() + 8000);
+      keyIdx++;
+      if (attempt >= 1) modelIdx++;
     }
   }
   return { ok: false, lastStatus, lastErrText, lastModelTried: lastModel, attempts: maxAttempts, latencyMs: Date.now() - tStart };
@@ -1369,14 +1402,19 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
   const rankedModels = buildFastestModelsOrder(requestedModel, true);
   const orderedKeys = pickKeyOrderWithPin(keyPool, pinnedKeyIdx);
 
-  const totalRacers = Math.min(4, Math.max(2, rankedModels.length));
+  // पहले 3 रेसर्स में सबसे तेज़ LIVE मॉडल (gemini-3.5-flash-lite) को 3 अलग-अलग Keys पर चलाएँ ताकि 1-2 खराब Keys होने पर भी तुरंत 200 OK मिले!
+  const totalRacers = Math.min(5, Math.max(2, orderedKeys.length));
   const racerSpecs = [];
   for (let i = 0; i < totalRacers; i++) {
     const keySlot = orderedKeys[i % orderedKeys.length];
+    const modelForRacer = i < 3 ? rankedModels[0] : rankedModels[(i - 2) % rankedModels.length];
     racerSpecs.push({
-      racerIdx: i, modelId: rankedModels[i % rankedModels.length],
-      keySlot, apiKey: keyPool[keySlot],
-      delayMs: i < 2 ? 0 : (i === 2 ? 2200 : 5000), started: false
+      racerIdx: i,
+      modelId: modelForRacer,
+      keySlot,
+      apiKey: keyPool[keySlot],
+      delayMs: i < 2 ? 0 : (i === 2 ? 1200 : (i === 3 ? 2800 : 4800)),
+      started: false
     });
   }
 
@@ -1395,8 +1433,9 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
       if (status) lastStatus = status;
       if (errText) lastErrText = errText;
       lastModelTried = spec.modelId;
-      if (finishedCount >= 2 && finishedCount < racerSpecs.length) {
-        racerSpecs.forEach((sp) => { if (!sp.started) startRacer(sp); });
+      if (finishedCount >= 1 && finishedCount < racerSpecs.length) {
+        const nextSpec = racerSpecs.find((sp) => !sp.started);
+        if (nextSpec) startRacer(nextSpec);
       }
       if (finishedCount >= racerSpecs.length) {
         settled = true; cleanupOthers(-1);
@@ -1411,32 +1450,20 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
       timers.push(killTm);
 
       const action = isStream ? ":streamGenerateContent?alt=sse" : ":generateContent";
-      const primaryUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(spec.modelId)}${action}`;
-      const hdrs = { "Content-Type": "application/json", "x-goog-api-key": spec.apiKey };
-      let sendPayload = buildFastPayloadForModel(basePayload, spec.modelId, 0);
+      const sendPayload = buildFastPayloadForModel(basePayload, spec.modelId, 0);
 
       try {
-        let gResp = await fetch(primaryUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
-        if (!settled && gResp.status === 400 && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
-          try { await gResp.text(); } catch (e) {}
-          sendPayload = stripThinkingConfig(sendPayload);
-          gResp = await fetch(primaryUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
-        }
-        if (!settled && (gResp.status === 401 || gResp.status === 403) && spec.apiKey.startsWith("AQ.")) {
-          try { await gResp.text(); } catch (e) {}
-          const vxUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(spec.modelId)}${action}`;
-          gResp = await fetch(vxUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal: ctrl.signal });
-        }
+        const gResp = await fetchGeminiWithVertexSmart(spec.apiKey, spec.keySlot, spec.modelId, sendPayload, action, ctrl.signal);
         if (settled) { try { if (gResp.body) gResp.body.cancel(); } catch (e) {} clearTimeout(killTm); return; }
 
         if (!gResp.ok) {
           const st = gResp.status; let txt = ""; try { txt = await gResp.text(); } catch (e) {}
-          if (st === 404) disabledModelMap.set(spec.modelId, Date.now() + 1800000);
-          else if (st === 429 || st >= 500) {
+          if (st === 404) disabledModelMap.set(spec.modelId, Date.now() + 3600000);
+          else if (st === 401 || st === 403) keyDead403Map.set(spec.keySlot, Date.now() + 6 * 3600 * 1000);
+          else if (st === 429) {
             const ra = Number(gResp.headers.get("Retry-After") || 0);
             keyCooldownMap.set(spec.keySlot, Date.now() + (ra > 0 ? Math.min(35, ra) : 14) * 1000);
-            modelCooldownMap.set(spec.modelId, Date.now() + 10000);
-          } else if (st === 401 || st === 403) keyCooldownMap.set(spec.keySlot, Date.now() + 600000);
+          } else if (st >= 500) modelCooldownMap.set(spec.modelId, Date.now() + 15000);
           clearTimeout(killTm); markFailed(spec, st, txt); return;
         }
 
@@ -1453,7 +1480,9 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
           settled = true; cleanupOthers(spec.racerIdx);
           const ttfbMs = Date.now() - rStart;
           recordModelSpeed(spec.modelId, ttfbMs);
-          keyCooldownMap.delete(spec.keySlot); modelCooldownMap.delete(spec.modelId);
+          keyCooldownMap.delete(spec.keySlot);
+          keyDead403Map.delete(spec.keySlot);
+          modelCooldownMap.delete(spec.modelId);
 
           const winnerStream = new ReadableStream({
             start(controller) { controller.enqueue(first.value); },
@@ -1480,7 +1509,9 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
         settled = true; cleanupOthers(spec.racerIdx);
         const totalMs = Date.now() - rStart;
         recordModelSpeed(spec.modelId, totalMs);
-        keyCooldownMap.delete(spec.keySlot); modelCooldownMap.delete(spec.modelId);
+        keyCooldownMap.delete(spec.keySlot);
+        keyDead403Map.delete(spec.keySlot);
+        modelCooldownMap.delete(spec.modelId);
         resolve({
           ok: true, response: new Response(fullBody, { status: 200, headers: gResp.headers }),
           modelId: spec.modelId, keySlot: spec.keySlot, totalKeys: keyPool.length,
@@ -1555,7 +1586,7 @@ export default {
           const reqVer = String(url.searchParams.get("v") || "").replace(/[^0-9]/g, "");
           const bypass = url.searchParams.has("t") || url.searchParams.has("fresh") || !reqVer;
           const cache = typeof caches !== "undefined" ? caches.default : null;
-          const cacheKey = new Request("https://ug-edge-cache.internal/shield-v70/" + projectId + "/" + reqTier + "/v" + reqVer, { method: "GET" });
+          const cacheKey = new Request("https://ug-edge-cache.internal/shield-v71/" + projectId + "/" + reqTier + "/v" + reqVer, { method: "GET" });
 
           if (!bypass && cache) {
             try {
@@ -1615,6 +1646,9 @@ export default {
           ]);
           const lb = {};
           modelSpeedMap.forEach((v, k) => { lb[k] = v + "ms"; });
+          const now = Date.now();
+          let quarantined403 = 0;
+          keyDead403Map.forEach((exp) => { if (exp > now) quarantined403++; });
           const mobileProvider = s2f ? "2Factor.in" : (sf2 ? "Fast2SMS" : (sm9 ? "MSG91" : "NOT_CONFIGURED"));
           const emailProvider = rsd ? "Resend" : (brv ? "Brevo" : "NOT_CONFIGURED");
           return jsonResp(
@@ -1630,14 +1664,69 @@ export default {
               emailOtpProvider: emailProvider,
               sameOriginGoogleAuthReady: String(soFlag || "").trim().toLowerCase() === "true",
               keys: keyInfo.keys.length, configuredServerKeys: keyInfo.keys.length,
+              quarantined403Keys: quarantined403,
               aizaKeysCount: keyInfo.aizaCount, aq2026KeysCount: keyInfo.aqCount,
               sub1sFastModels: SUB_1S_FAST_MODELS,
               routes: [
                 "/__/auth/*", "/auth/send-otp", "/auth/verify-otp", "/auth/send-email-otp", "/auth/verify-email-otp",
                 "/diagnose-shield", "/shield-bundle?tier=student", "/shield-bundle?tier=full",
-                "/gt-ultra", "/studio-page", "/micro-q", "/stream", "/fs/", "/health", "/speed-20key"
+                "/gt-ultra", "/studio-page", "/micro-q", "/stream", "/fs/", "/health", "/speed-20key", "/check-20keys"
               ],
               speedLeaderboard: lb
+            },
+            200,
+            corsHeaders,
+            { "Cache-Control": "no-store" }
+          );
+        }
+
+        // ✅ नया /check-20keys स्कैनर: सभी 20 Keys को एक साथ चेक कर खराब (403) Keys तुरंत अलग करता है
+        if (pathname === "/check-20keys" || pathname === "/api/check-20keys") {
+          const keyInfo = await collectAll20Keys(env, null, null);
+          if (!keyInfo.keys.length) return jsonResp({ ok: false, error: "No Gemini API Keys found" }, 500, corsHeaders);
+          const testModel = url.searchParams.get("model") || "gemini-3.5-flash-lite";
+          const samplePayload = buildFastPayloadForModel({
+            contents: [{ role: "user", parts: [{ text: 'Return ONLY JSON: {"ok":true}' }] }],
+            generationConfig: { responseMimeType: "application/json", maxOutputTokens: 24, temperature: 0 }
+          }, testModel, 64);
+
+          const results = await Promise.all(keyInfo.keys.map(async (apiKey, idx) => {
+            const t0 = Date.now();
+            const ctrl = new AbortController();
+            const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 9000);
+            try {
+              const gResp = await fetchGeminiWithVertexSmart(apiKey, idx, testModel, samplePayload, ":generateContent", ctrl.signal);
+              clearTimeout(tm);
+              const dt = Date.now() - t0;
+              if (gResp.ok) {
+                keyDead403Map.delete(idx);
+                keyCooldownMap.delete(idx);
+                return { slot: idx + 1, envName: keyInfo.meta[idx].envName, mask: keyInfo.meta[idx].mask, ok: true, status: 200, latencyMs: dt };
+              }
+              const errTxt = await gResp.text().catch(() => "");
+              if (gResp.status === 401 || gResp.status === 403) {
+                keyDead403Map.set(idx, Date.now() + 6 * 3600 * 1000);
+              }
+              return { slot: idx + 1, envName: keyInfo.meta[idx].envName, mask: keyInfo.meta[idx].mask, ok: false, status: gResp.status, latencyMs: dt, note: errTxt.slice(0, 110) };
+            } catch (e) {
+              clearTimeout(tm);
+              return { slot: idx + 1, envName: keyInfo.meta[idx].envName, mask: keyInfo.meta[idx].mask, ok: false, status: 503, latencyMs: Date.now() - t0, note: String(e && e.message || e) };
+            }
+          }));
+
+          const working = results.filter((r) => r.ok);
+          const dead403 = results.filter((r) => r.status === 401 || r.status === 403);
+          return jsonResp(
+            {
+              ok: working.length > 0,
+              version: WORKER_VERSION,
+              testedModel: testModel,
+              totalKeys: results.length,
+              workingKeysCount: working.length,
+              dead403KeysCount: dead403.length,
+              workingEnvNames: working.map((r) => r.envName),
+              dead403EnvNames: dead403.map((r) => r.envName),
+              details: results
             },
             200,
             corsHeaders,
@@ -1654,8 +1743,8 @@ export default {
           };
           const bench = await Promise.all(SUB_1S_FAST_MODELS.map(async (m, idx) => {
             const t0 = Date.now();
-            const r = await callGeminiPinned20Key([keyInfo.keys[idx % keyInfo.keys.length]], m, samplePayload, 0, { tokenCap: 64, firstTimeoutMs: 10000, maxAttempts: 1 });
-            return { model: m, ok: r.ok, latencyMs: Date.now() - t0, status: r.ok ? 200 : r.lastStatus };
+            const r = await callGeminiPinned20Key(keyInfo.keys, m, samplePayload, idx % keyInfo.keys.length, { tokenCap: 64, firstTimeoutMs: 10000, maxAttempts: 3 });
+            return { model: m, ok: r.ok, latencyMs: Date.now() - t0, status: r.ok ? 200 : r.lastStatus, keySlot: r.ok ? (r.keySlot + 1) : null };
           }));
           bench.sort((a, b) => (a.ok === b.ok ? a.latencyMs - b.latencyMs : (a.ok ? -1 : 1)));
           return jsonResp(
@@ -1726,11 +1815,11 @@ export default {
 
       let res;
       if (isGtUltra) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 32000, retryTimeoutMs: 38000, maxAttempts: 4 });
+        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 32000, retryTimeoutMs: 38000, maxAttempts: 10 });
       } else if (isStudioPage) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 26000, retryTimeoutMs: 32000, maxAttempts: 4 });
+        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 26000, retryTimeoutMs: 32000, maxAttempts: 10 });
       } else if (isMicroShard) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 2048, firstTimeoutMs: 11000, retryTimeoutMs: 15000, maxAttempts: 4 });
+        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 2048, firstTimeoutMs: 12000, retryTimeoutMs: 16000, maxAttempts: 10 });
       } else {
         res = await callGeminiUltraRace(keyInfo.keys, norm.requestedModel, norm.payload, norm.isStream, pinnedKeyIdx);
       }
