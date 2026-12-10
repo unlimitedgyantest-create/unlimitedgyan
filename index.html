@@ -174,10 +174,10 @@ var BUNDLE_COL = "cloud_code_bundle";
 var CACHE_DB_NAME = "UGT_AutoSync_DB_" + firebaseConfig.projectId;
 var CACHE_STORE = "bundles";
 var CACHE_SCHEMA = 8;
-var BUILD_SYNC_ID = "sync_1796834310613_b3_r101";
+var BUILD_SYNC_ID = "sync_1796895576238_b3_r101";
 var EXPECTED_BASE_VERSION = 3;
 var USE_CLOUD_SHIELD = true;
-var EXPECTED_SHIELD_VERSION = 536;
+var EXPECTED_SHIELD_VERSION = 579;
 var params = new URLSearchParams(window.location.search);
 var targetPageId = (window.__UG_PREVIEW_PAGE_ID__ || params.get("page") || "").replace(/[^a-zA-Z0-9_]/g, "");
 var forceFresh = params.has("fresh") || params.has("nocache");
@@ -611,23 +611,47 @@ window.location.reload();
 } catch (e) {}
 }, 700);
 }
+async function backgroundRefreshShieldInIdle(tier, cacheKey, curVer, liveVer) {
+try {
+if (window.__UG_SWR_SHIELD_BG_DONE__) return;
+window.__UG_SWR_SHIELD_BG_DONE__ = true;
+if (liveVer && Number(curVer) > 0 && Number(curVer) === Number(liveVer)) return;
+var url = "https://unlimitedgyan.unlimitedgyantest.workers.dev/shield-bundle?tier=" + encodeURIComponent(tier || "full") + (liveVer ? ("&v=" + liveVer) : ("&t=" + Date.now()));
+var r = await fetch(url, { cache: "no-store" }).catch(function () { return null; });
+if (!r || !r.ok) return;
+var j = await r.json().catch(function () { return null; });
+if (!j || !j.ok || typeof j.jsCode !== "string" || j.jsCode.trim().length < 200) return;
+var newVer = Number(j.shieldVersion || liveVer || 0);
+if (newVer > 0 && Number(curVer) === newVer) return;
+try { new Function(j.jsCode); } catch (synErr) { return; }
+var freshBundle = { shieldVersion: newVer || Number(curVer) || 1, cssText: String(j.cssText || ""), jsCode: String(j.jsCode || "") };
+await idbSet(cacheKey, freshBundle);
+try { localStorage.setItem("ug_swr_ver_v1", String(freshBundle.shieldVersion)); } catch (eLs) {}
+} catch (bgErr) {}
+}
 async function loadAndMountCloudPermanentShield(shieldDoc) {
 if (!USE_CLOUD_SHIELD) return false;
 try {
-var cacheKey = "cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1";
+var _swrTier = (typeof ACTIVE_SHIELD_TIER === "string" && ACTIVE_SHIELD_TIER) ? ACTIVE_SHIELD_TIER : "full";
+var cacheKey = "cloud_permanent_shield_" + _swrTier + "_v1";
 var cached = forceFresh ? null : await idbGet(cacheKey);
 var chosen = null;
 var liveShieldVer = Number((shieldDoc && shieldDoc.shieldVersion) || 0);
-if (!forceFresh && cached && typeof cached.jsCode === "string" && cached.jsCode.trim() && (!liveShieldVer || Number(cached.shieldVersion) === liveShieldVer)) {
+if (!forceFresh && cached && typeof cached.jsCode === "string" && cached.jsCode.trim().length > 200) {
 chosen = cached;
-} else if (ACTIVE_SHIELD_TIER === "student") {
-var stuUrl = "https://unlimitedgyan.unlimitedgyantest.workers.dev/shield-bundle?tier=student" + (liveShieldVer ? ("&v=" + liveShieldVer) : "");
+try { localStorage.setItem("ug_swr_ver_v1", String(cached.shieldVersion || 1)); } catch (eLs1) {}
+setTimeout(function () {
+void backgroundRefreshShieldInIdle(_swrTier, cacheKey, Number(cached.shieldVersion || 0), liveShieldVer);
+}, 1500);
+} else if (_swrTier === "student") {
+var stuUrl = "https://unlimitedgyan.unlimitedgyantest.workers.dev/shield-bundle?tier=student" + (liveShieldVer ? ("&v=" + liveShieldVer) : ("&t=" + Date.now()));
 var stuResp = await fetch(stuUrl, { cache: forceFresh ? "no-store" : "default" }).catch(function () { return null; });
 if (stuResp && stuResp.ok) {
-var sj = await stuResp.json();
-if (sj && sj.ok && typeof sj.jsCode === "string" && sj.jsCode.trim()) {
+var sj = await stuResp.json().catch(function () { return null; });
+if (sj && sj.ok && typeof sj.jsCode === "string" && sj.jsCode.trim().length > 200) {
 chosen = { shieldVersion: Number(sj.shieldVersion || liveShieldVer || 1), cssText: String(sj.cssText || ""), jsCode: String(sj.jsCode || "") };
 await idbSet(cacheKey, chosen);
+try { localStorage.setItem("ug_swr_ver_v1", String(chosen.shieldVersion || 1)); } catch (eLs2) {}
 }
 }
 }
@@ -636,12 +660,14 @@ var rawJoined = await fetchShieldChunksBatched(shieldDoc.chunkPrefix || "shield_
 var parsedSh = JSON.parse(rawJoined);
 if (parsedSh && typeof parsedSh.jsCode === "string" && parsedSh.jsCode.trim()) {
 chosen = { shieldVersion: liveShieldVer || 1, cssText: String(parsedSh.cssText || ""), jsCode: String(parsedSh.jsCode || "") };
-await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", chosen);
+await idbSet(cacheKey, chosen);
+try { localStorage.setItem("ug_swr_ver_v1", String(chosen.shieldVersion || 1)); } catch (eLs3) {}
 }
-} else if (shieldDoc && typeof shieldDoc.jsCode === "string" && shieldDoc.jsCode.trim()) {
+} else if (!chosen && shieldDoc && typeof shieldDoc.jsCode === "string" && shieldDoc.jsCode.trim()) {
 chosen = { shieldVersion: liveShieldVer || 1, cssText: String(shieldDoc.cssText || ""), jsCode: String(shieldDoc.jsCode || "") };
-await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", chosen);
-} else if (cached && typeof cached.jsCode === "string" && cached.jsCode.trim()) {
+await idbSet(cacheKey, chosen);
+try { localStorage.setItem("ug_swr_ver_v1", String(chosen.shieldVersion || 1)); } catch (eLs4) {}
+} else if (!chosen && cached && typeof cached.jsCode === "string" && cached.jsCode.trim()) {
 chosen = cached;
 }
 if (!chosen) return false;
@@ -727,37 +753,21 @@ var sameBuildSync = !!(savedSyncTag && savedSyncTag.indexOf(BUILD_SYNC_ID) === 0
 var canInstantCacheBoot = !!(sameBuildSync && preCachedBase && preCachedBase.schema === CACHE_SCHEMA && preCachedBase.payloadStr && (!USE_CLOUD_SHIELD || (preCachedShield && preCachedShield.jsCode && Number(preCachedShield.shieldVersion || 0) >= EXPECTED_SHIELD_VERSION)));
 if (canInstantCacheBoot) {
 if (USE_CLOUD_SHIELD && preCachedShield) {
-await loadAndMountCloudPermanentShield({ shieldVersion: preCachedShield.shieldVersion || 1, cssText: preCachedShield.cssText || "", jsCode: preCachedShield.jsCode || "" });
+await loadAndMountCloudPermanentShield(null);
 }
 var fastBaseObj = JSON.parse(preCachedBase.payloadStr);
 await reactWait;
 await mountBaseBundle(fastBaseObj);
+startMasterAdminAutoUpgradeWatcher();
+var bsFast = document.getElementById("ug-boot-loader-style"); if (bsFast && !document.getElementById("ug-cloud-loader-ui")) bsFast.remove();
 setTimeout(function () {
-Promise.all([
-fsGetDoc(activeManId, 10000).catch(function () { return null; }),
-USE_CLOUD_SHIELD ? fsGetDoc("permanent_shield_bundle", 10000).catch(function () { return null; }) : Promise.resolve(null)
-]).then(async function (bgRes) {
-var bgMan = bgRes[0], bgSh = bgRes[1];
+fsGetDoc(activeManId, 10000).catch(function () { return null; }).then(async function (bgMan) {
 if (bgMan && Number(bgMan.version) > Number(preCachedBase.version || 0) && Number(bgMan.chunkCount) > 0) {
 var freshStr = await fetchChunks(activePref, bgMan.chunkCount).catch(function () { return ""; });
 if (freshStr) await idbSet(activeKey, { schema: CACHE_SCHEMA, version: bgMan.version, payloadStr: freshStr, savedAt: Date.now() });
 }
-if (bgSh && Number(bgSh.shieldVersion) > Number((preCachedShield && preCachedShield.shieldVersion) || 0)) {
-var updatedOk = false;
-if (bgSh.isChunked && Number(bgSh.chunkCount) > 0) {
-var jRaw = await fetchShieldChunksBatched(bgSh.chunkPrefix || "shield_chunk_", bgSh.chunkCount).catch(function () { return ""; });
-if (jRaw) { var ps = JSON.parse(jRaw); if (ps && ps.jsCode) { await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", { shieldVersion: Number(bgSh.shieldVersion), cssText: String(ps.cssText || ""), jsCode: String(ps.jsCode || "") }); updatedOk = true; } }
-} else if (bgSh.jsCode) {
-await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", { shieldVersion: Number(bgSh.shieldVersion), cssText: String(bgSh.cssText || ""), jsCode: String(bgSh.jsCode || "") }); updatedOk = true;
-}
-if (updatedOk && !sessionStorage.getItem("ug_sh_reloaded_" + bgSh.shieldVersion)) {
-try { sessionStorage.setItem("ug_sh_reloaded_" + bgSh.shieldVersion, "1"); } catch (e) {}
-var inLiveTest = !!(document.getElementById("ug-gt-portal-root") && document.getElementById("ug-gt-portal-root").classList.contains("open"));
-if (!inLiveTest) setTimeout(function () { window.location.reload(); }, 350);
-}
-}
 }).catch(function () {});
-}, 1800);
+}, 2200);
 return;
 }
 var metaWaitMs = 12000;
@@ -785,7 +795,9 @@ regItems = (Array.isArray(cReg) && cReg.length) ? cReg : EMBEDDED_LINKED_ITEMS;
 }
 var enabledPatches = (regItems || []).filter(function (it) { return it && it.mode === "patch" && it.enabled !== false && it.id; });
 var liveVerTag = BUILD_SYNC_ID + "_live_" + (manifest && manifest.version ? manifest.version : EXPECTED_BASE_VERSION) + "_sh_" + (shieldDoc && shieldDoc.shieldVersion ? shieldDoc.shieldVersion : EXPECTED_SHIELD_VERSION);
-var lastSync = await idbGet("last_build_sync_id"); if (lastSync !== liveVerTag) { await idbClear(); await idbSet("last_build_sync_id", liveVerTag); }
+var lastSync = String((await idbGet("last_build_sync_id")) || "");
+if (lastSync.indexOf(BUILD_SYNC_ID) !== 0) { await idbClear(); }
+if (lastSync !== liveVerTag) { await idbSet("last_build_sync_id", liveVerTag); }
 if (window.__UG_LOADED_SHIELD_OBJ__ && window.__UG_LOADED_SHIELD_OBJ__.jsCode) { await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", window.__UG_LOADED_SHIELD_OBJ__); }
 var cachedLocal = forceFresh ? null : await idbGet(activeKey);
 var hasCache = !!(cachedLocal && cachedLocal.schema === CACHE_SCHEMA && cachedLocal.payloadStr);
