@@ -1,41 +1,32 @@
 // ============================================================================
-// UNLIMITED GYAN — v6.7 STUDENT LITE TURBO + ATOMIC VERIFIED SHIELD + 20-KEY WORKER
+// UNLIMITED GYAN — v6.9 MOBILE SMS OTP + EMAIL 6-DIGIT OTP + STUDENT LITE + 20-KEY WORKER
 // URL: https://unlimitedgyan.unlimitedgyantest.workers.dev/
 //
-// Complete Features Included in v6.7 (100% Syntax-Verified):
-//  1. Student Mobile Lite Tier (~85-90% Smaller Download on Slow Internet!):
-//     - GET /shield-bundle?tier=student serves ONLY 4 Student features
-//       (Dashboard, ALP PSYCHO TEST, RRB PYQ TEST, Generate Test + Zero-Lag)
-//     - Auto Brotli/Gzip + Versioned Edge Cache (?tier=student&v=XXX -> ~110KB)
-//     - Automatic Safe Fallback to Full Shield if Student Lite isn't synced yet
-//  2. Version Mismatch Guard in /diagnose-shield & /shield-bundle:
-//     - Detects partial/interrupted syncs (e.g., [518, 518, 517])
-//     - Returns ok: false + exact Hindi repair alert & NEVER serves broken Shield JS
-//  3. Zero-Cache Shield Rule on /fs/:
-//     - All permanent_shield_*, shield_chunk_*, shield_v*_chunk_*, shield_meta*
-//       always bypass Edge Cache (no-store) so old & new chunks can NEVER mix
-//  4. Role-Aware HTML Auto-Rescue Injector:
-//     - Auto-rescues ASSETS index.html using ?tier=student for students and
-//       ?tier=full for Master/Admin accounts
-//  5. All 20-Key Gemini 2026 Sub-1s Routes Preserved:
-//     - POST /gt-ultra     (GENRATE TEST Ultra AI v15.6 — 8192 tok, 32s/38s)
-//     - POST /studio-page  (Bilingual Studio v21.5 Vision OCR — 8192 tok, 26s/32s)
-//     - POST /micro-q      (GENRATE TEST 1x1 Parallel — 2048 tok, 11s/15s)
-//     - POST /stream & /   (0ms Parallel Model Racing + SSE Streaming)
-//  6. Full Infrastructure & Security:
-//     - Cloudflare ASSETS hosting, /fs/ Edge CDN, /health, /speed-20key,
-//       /test-live, Google RS256 JWT Auth, Anti-DDoS Rate Limiter, 100% CORS
+// Complete Features Included in v6.9 (100% Syntax-Verified):
+//  1. Mobile SMS OTP Auth:
+//     - POST /auth/send-otp        (Rate-limited 6-digit OTP via 2Factor / Fast2SMS / MSG91)
+//     - POST /auth/verify-otp      (HMAC-SHA256 verify + phone_directory lookup + Firebase Custom Token)
+//  2. NEW Email 6-Digit OTP Auth:
+//     - POST /auth/send-email-otp   (Rate-limited 6-digit OTP via Resend / Brevo Free Tier)
+//     - POST /auth/verify-email-otp (HMAC verify + email_directory OR Firebase Admin lookup + Custom Token)
+//  3. All v6.7 / v6.8 Features 100% Preserved:
+//     - Student Mobile Lite Tier (~110 KB Brotli) + Full 23-Feature Tier
+//     - /diagnose-shield Version Mismatch Guard + Zero-Cache Shield /fs/
+//     - Role-Aware HTML Auto-Rescue Injector on Cloudflare ASSETS
+//     - 20-Key Gemini 2026 Sub-1s Routes (/gt-ultra, /studio-page, /micro-q, /stream)
+//     - Google RS256 JWT Auth, Anti-DDoS Rate Limiter, 100% CORS
 // ============================================================================
 
-const WORKER_VERSION = "6.7-student-lite-turbo";
+const WORKER_VERSION = "6.9-mobile-email-otp-auth";
 const DEFAULT_PROJECT_ID = "unlimited-gyan1";
 const APP_ID = "unlimited-gyan-secure-app";
 const BUNDLE_COL = "cloud_code_bundle";
+const PHONE_DIR_COL = "phone_directory";
+const EMAIL_DIR_COL = "email_directory";
 const ALLOWED_PUBLIC_PREFIX = "artifacts/unlimited-gyan-secure-app/public/data/";
 const FULL_SHIELD_DOC_ID = "permanent_shield_bundle";
 const STUDENT_LITE_SHIELD_DOC_ID = "permanent_shield_student_lite";
 
-// लाइव बेंचमार्क से सत्यापित Sub-1s सबसे तेज़ Free Google Gemini मॉडल्स
 const SUB_1S_FAST_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
@@ -52,17 +43,17 @@ const ALL_2026_FAST_MODELS = [
   "gemini-3.6-flash"
 ];
 
-// Paid-Only या बंद/धीमे मॉडल्स को ऑटो-बायपास करें
 const SLOW_OR_PAID_OR_DEAD_RE = /^(?:gemini-4-(?:neon|carbon|argon)|gemini-3\.1-pro|gemini-3-flash-preview|gemini-2\.5-pro|gemini-2\.5-flash$|gemini-2\.0-flash|gemini-1\.5-)/i;
 
-// Runtime इन-मेमोरी रोटेशन, कूलडाउन व रेट-लिमिट स्टेट
 let keyRrCursor = 0;
 const keyCooldownMap = new Map();
 const modelCooldownMap = new Map();
 const disabledModelMap = new Map();
 const modelSpeedMap = new Map();
 const ipRateMap = new Map();
+const otpRateMap = new Map();
 let googleJwksCache = { keys: [], fetchedAt: 0 };
+let adminAccessTokenCache = { token: "", expiresAt: 0 };
 
 // ============================================================================
 // 1. 100% CORS-SAFE + SECURITY HEADERS
@@ -159,7 +150,17 @@ async function collectAll20Keys(env, request, reqBody) {
     "STRICT_ORIGIN",
     "REQUIRE_AUTH",
     "RATE_LIMIT_PER_MIN",
-    "ALLOW_CLIENT_KEY"
+    "ALLOW_CLIENT_KEY",
+    "FIREBASE_SERVICE_ACCOUNT_JSON",
+    "SMS_2FACTOR_API_KEY",
+    "SMS_2FACTOR_TEMPLATE",
+    "FAST2SMS_API_KEY",
+    "MSG91_AUTH_KEY",
+    "MSG91_TEMPLATE_ID",
+    "RESEND_API_KEY",
+    "BREVO_API_KEY",
+    "EMAIL_FROM",
+    "OTP_HMAC_SECRET"
   ]);
 
   try {
@@ -179,7 +180,16 @@ async function collectAll20Keys(env, request, reqBody) {
         visited.add(envName);
 
         const up = String(envName || "").toUpperCase();
-        if (skipSet.has(up) || up.includes("FIREBASE")) continue;
+        if (
+          skipSet.has(up) ||
+          up.includes("FIREBASE") ||
+          up.includes("SMS") ||
+          up.includes("MSG91") ||
+          up.includes("OTP") ||
+          up.includes("RESEND") ||
+          up.includes("BREVO") ||
+          up.includes("EMAIL_")
+        ) continue;
 
         let envVal;
         try { envVal = env[envName]; } catch (e) { continue; }
@@ -222,7 +232,425 @@ async function collectAll20Keys(env, request, reqBody) {
 }
 
 // ============================================================================
-// 3. FIRESTORE REST DECODER + ATOMIC SHIELD VERIFIER (STUDENT LITE + FULL + MISMATCH GUARD)
+// 2.5 MOBILE SMS OTP + EMAIL 6-DIGIT OTP + FIREBASE CUSTOM TOKEN ENGINE
+// ============================================================================
+function bytesToBase64Url(buf) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function strToBase64Url(str) {
+  return bytesToBase64Url(new TextEncoder().encode(String(str || "")));
+}
+
+function pemToArrayBuffer(pem) {
+  const b64 = String(pem || "")
+    .replace(/\\n/g, "\n")
+    .replace(/-----BEGIN [A-Z ]+-----/g, "")
+    .replace(/-----END [A-Z ]+-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function emailToDocKey(email) {
+  return String(email || "").trim().toLowerCase()
+    .replace(/_/g, "__")
+    .replace(/@/g, "_at_")
+    .replace(/\./g, "_d_")
+    .replace(/[^a-z0-9_]/g, "_x_")
+    .slice(0, 120);
+}
+
+async function computeHmacSha256B64Url(secretStr, messageStr) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(String(secretStr)),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(String(messageStr)));
+  return bytesToBase64Url(sig);
+}
+
+function timingSafeEqualStr(a, b) {
+  const sa = String(a || ""), sb = String(b || "");
+  if (sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  return diff === 0;
+}
+
+function generateSecure6DigitOtp() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(100000 + (arr[0] % 900000));
+}
+
+function checkOtpSendRateLimit(ip, targetKey) {
+  const now = Date.now();
+  if (otpRateMap.size > 3000) {
+    for (const [k, v] of otpRateMap.entries()) if (v.resetAt <= now) otpRateMap.delete(k);
+  }
+  const keys = ["ip:" + ip, "tgt:" + targetKey];
+  for (let i = 0; i < keys.length; i++) {
+    const cur = otpRateMap.get(keys[i]);
+    if (cur && cur.resetAt > now && cur.count >= 5) {
+      return { allowed: false, retryAfterSec: Math.max(15, Math.ceil((cur.resetAt - now) / 1000)) };
+    }
+  }
+  for (let j = 0; j < keys.length; j++) {
+    const cur = otpRateMap.get(keys[j]);
+    if (!cur || cur.resetAt <= now) otpRateMap.set(keys[j], { count: 1, resetAt: now + 600000 });
+    else cur.count++;
+  }
+  return { allowed: true };
+}
+
+async function loadFirebaseServiceAccount(env) {
+  const raw = await resolveEnvString(env && env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if (!raw || !raw.trim()) return null;
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && obj.client_email && obj.private_key) return obj;
+  } catch (e) {}
+  return null;
+}
+
+async function getOtpHmacSecret(env, sa) {
+  const explicit = await resolveEnvString(env && env.OTP_HMAC_SECRET);
+  if (explicit && explicit.length >= 16) return explicit;
+  if (sa && sa.private_key) return "ug_otp_" + String(sa.private_key).slice(20, 96);
+  const k1 = await resolveEnvString(env && (env.SMS_2FACTOR_API_KEY || env.RESEND_API_KEY || env.BREVO_API_KEY));
+  return "ug_otp_fallback_" + (k1 || "default_secret_key_v69");
+}
+
+async function signRs256Jwt(privateKeyPem, payloadObj) {
+  const header = { alg: "RS256", typ: "JWT" };
+  const signingInput = strToBase64Url(JSON.stringify(header)) + "." + strToBase64Url(JSON.stringify(payloadObj));
+  const pk = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToArrayBuffer(privateKeyPem),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sigBuf = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pk, new TextEncoder().encode(signingInput));
+  return signingInput + "." + bytesToBase64Url(sigBuf);
+}
+
+async function createFirebaseCustomToken(sa, uid, extraClaims) {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = {
+    iss: sa.client_email,
+    sub: sa.client_email,
+    aud: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",
+    iat: now,
+    exp: now + 3600,
+    uid: String(uid)
+  };
+  if (extraClaims && Object.keys(extraClaims).length) payload.claims = extraClaims;
+  return await signRs256Jwt(sa.private_key, payload);
+}
+
+async function getGoogleAdminAccessToken(sa) {
+  const now = Date.now();
+  if (adminAccessTokenCache.token && adminAccessTokenCache.expiresAt > now + 60000) {
+    return adminAccessTokenCache.token;
+  }
+  const nowSec = Math.floor(now / 1000);
+  const assertion = await signRs256Jwt(sa.private_key, {
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/identitytoolkit",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: nowSec,
+    exp: nowSec + 3600
+  });
+  const resp = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" + encodeURIComponent(assertion)
+  });
+  if (!resp.ok) return "";
+  const data = await resp.json().catch(() => ({}));
+  if (data && data.access_token) {
+    adminAccessTokenCache = { token: data.access_token, expiresAt: now + (Number(data.expires_in || 3500) * 1000) };
+    return data.access_token;
+  }
+  return "";
+}
+
+async function lookupFirebaseUserByEmailAdmin(env, sa, email) {
+  try {
+    const projectId = String((env && env.FIREBASE_PROJECT_ID) || sa.project_id || DEFAULT_PROJECT_ID).trim();
+    const accessTk = await getGoogleAdminAccessToken(sa);
+    if (!accessTk) return null;
+    const url = "https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/accounts:lookup";
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + accessTk, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: [String(email).trim().toLowerCase()] })
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json().catch(() => ({}));
+    const u = Array.isArray(data && data.users) && data.users[0] ? data.users[0] : null;
+    return (u && u.localId) ? { uid: String(u.localId), email: String(u.email || email).toLowerCase() } : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function fetchPublicDirectoryDoc(env, colName, docId) {
+  const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_PROJECT_ID).trim();
+  const fbKey = await resolveEnvString(env && env.FIREBASE_API_KEY);
+  const fsUrl =
+    "https://firestore.googleapis.com/v1/projects/" +
+    encodeURIComponent(projectId) +
+    "/databases/(default)/documents/" +
+    ALLOWED_PUBLIC_PREFIX +
+    encodeURIComponent(colName) +
+    "/" +
+    encodeURIComponent(docId) +
+    (fbKey ? ("?key=" + encodeURIComponent(fbKey.trim())) : "");
+  const resp = await fetch(fsUrl, { method: "GET", cf: { cacheTtl: 0, cacheEverything: false } });
+  if (!resp.ok) return null;
+  return decodeFsDoc(await resp.json());
+}
+
+async function sendIndianSmsOtp(env, phone10, otp) {
+  const twoFactorKey = await resolveEnvString(env && env.SMS_2FACTOR_API_KEY);
+  if (twoFactorKey) {
+    const tpl = await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE);
+    const url = tpl
+      ? ("https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp + "/" + encodeURIComponent(tpl.trim()))
+      : ("https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp);
+    const r = await fetch(url, { method: "GET" });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && String(j.Status || "").toLowerCase() === "success") return { ok: true, provider: "2Factor.in" };
+    return { ok: false, error: "2Factor SMS त्रुटि: " + String(j.Details || ("HTTP " + r.status)) };
+  }
+
+  const fast2smsKey = await resolveEnvString(env && env.FAST2SMS_API_KEY);
+  if (fast2smsKey) {
+    const r = await fetch("https://www.fast2sms.com/dev/bulkV2", {
+      method: "POST",
+      headers: { authorization: fast2smsKey.trim(), "Content-Type": "application/json" },
+      body: JSON.stringify({ route: "otp", variables_values: otp, numbers: phone10 })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.return === true) return { ok: true, provider: "Fast2SMS" };
+    return { ok: false, error: "Fast2SMS त्रुटि: " + String(j.message || ("HTTP " + r.status)) };
+  }
+
+  const msg91Key = await resolveEnvString(env && env.MSG91_AUTH_KEY);
+  const msg91Tpl = await resolveEnvString(env && env.MSG91_TEMPLATE_ID);
+  if (msg91Key && msg91Tpl) {
+    const url = "https://control.msg91.com/api/v5/otp?template_id=" + encodeURIComponent(msg91Tpl.trim()) + "&mobile=91" + phone10 + "&otp=" + otp;
+    const r = await fetch(url, { method: "POST", headers: { authkey: msg91Key.trim(), "Content-Type": "application/json" } });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && String(j.type || "").toLowerCase() === "success") return { ok: true, provider: "MSG91" };
+    return { ok: false, error: "MSG91 त्रुटि: " + String(j.message || ("HTTP " + r.status)) };
+  }
+
+  return { ok: false, smsNotConfigured: true, error: "कोई SMS API Key (SMS_2FACTOR_API_KEY / FAST2SMS_API_KEY / MSG91_AUTH_KEY) सेट नहीं है।" };
+}
+
+async function sendEmailOtpMessage(env, toEmail, otp) {
+  const fromEmail = (await resolveEnvString(env && env.EMAIL_FROM)) || "Unlimited Gyan <onboarding@resend.dev>";
+  const subject = otp + " — Unlimited Gyan Login OTP";
+  const htmlBody =
+    '<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#f8fafc;border-radius:16px;border:1px solid #38bdf8;">' +
+      '<h2 style="margin:0 0 8px 0;color:#38bdf8;">Unlimited Gyan — Login OTP</h2>' +
+      '<p style="margin:0 0 16px 0;color:#cbd5e1;font-size:14px;">आपके अकाउंट में सुरक्षित लॉगिन के लिए 6-अंक का OTP नीचे दिया गया है (5 मिनट तक मान्य):</p>' +
+      '<div style="font-size:32px;font-weight:900;letter-spacing:8px;text-align:center;padding:16px;background:#020617;border:1px solid #fbbf24;border-radius:12px;color:#fde68a;">' + otp + '</div>' +
+      '<p style="margin:16px 0 0 0;color:#94a3b8;font-size:12px;">कृपया यह OTP किसी के साथ साझा न करें।</p>' +
+    '</div>';
+
+  const resendKey = await resolveEnvString(env && env.RESEND_API_KEY);
+  if (resendKey) {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + resendKey.trim(), "Content-Type": "application/json" },
+      body: JSON.stringify({ from: fromEmail.trim(), to: [toEmail], subject, html: htmlBody })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j && j.id) return { ok: true, provider: "Resend" };
+    return { ok: false, error: "Resend Email त्रुटि: " + String((j && (j.message || j.name)) || ("HTTP " + r.status)) };
+  }
+
+  const brevoKey = await resolveEnvString(env && env.BREVO_API_KEY);
+  if (brevoKey) {
+    const senderAddr = fromEmail.indexOf("<") !== -1
+      ? fromEmail.slice(fromEmail.indexOf("<") + 1, fromEmail.indexOf(">")).trim()
+      : fromEmail.trim();
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": brevoKey.trim(), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sender: { name: "Unlimited Gyan", email: senderAddr },
+        to: [{ email: toEmail }],
+        subject,
+        htmlContent: htmlBody
+      })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return { ok: true, provider: "Brevo" };
+    return { ok: false, error: "Brevo Email त्रुटि: " + String((j && j.message) || ("HTTP " + r.status)) };
+  }
+
+  return { ok: false, emailOtpNotConfigured: true, error: "RESEND_API_KEY या BREVO_API_KEY Secret सेट नहीं है।" };
+}
+
+async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
+  const rawPhone = String((reqBody && reqBody.phone) || "").replace(/\D+/g, "");
+  const phone10 = rawPhone.length === 12 && rawPhone.startsWith("91") ? rawPhone.slice(2) : rawPhone;
+  if (!/^[6-9]\d{9}$/.test(phone10)) {
+    return jsonResp({ ok: false, error: "कृपया सही 10-अंक का भारतीय Mobile Number दर्ज करें।" }, 400, corsHeaders);
+  }
+  const rl = checkOtpSendRateLimit(clientIp, "ph_" + phone10);
+  if (!rl.allowed) {
+    return jsonResp({ ok: false, error: "बहुत अधिक OTP अनुरोध — कृपया " + rl.retryAfterSec + " सेकंड बाद प्रयास करें।" }, 429, corsHeaders);
+  }
+  const sa = await loadFirebaseServiceAccount(env);
+  if (!sa) {
+    return jsonResp({ ok: false, smsNotConfigured: true, error: "FIREBASE_SERVICE_ACCOUNT_JSON Secret सेट नहीं है।" }, 503, corsHeaders);
+  }
+  const dirDoc = await fetchPublicDirectoryDoc(env, PHONE_DIR_COL, phone10).catch(() => null);
+  if (!dirDoc || !dirDoc.uid) {
+    return jsonResp({ ok: false, error: "यह Mobile Number (" + phone10 + ") किसी प्रोफ़ाइल से लिंक नहीं है — कृपया पहले 'Create & Link Profile' से प्रोफ़ाइल बनाएँ।" }, 404, corsHeaders);
+  }
+  const otp = generateSecure6DigitOtp();
+  const smsRes = await sendIndianSmsOtp(env, phone10, otp);
+  if (!smsRes.ok) {
+    return jsonResp({ ok: false, smsNotConfigured: !!smsRes.smsNotConfigured, error: smsRes.error }, smsRes.smsNotConfigured ? 503 : 502, corsHeaders);
+  }
+  const exp = Date.now() + 5 * 60 * 1000;
+  const nonceBytes = new Uint8Array(8);
+  crypto.getRandomValues(nonceBytes);
+  const nonce = bytesToBase64Url(nonceBytes);
+  const hmacSecret = await getOtpHmacSecret(env, sa);
+  const metaB64 = strToBase64Url(JSON.stringify({ k: "mob", t: phone10, exp, n: nonce }));
+  const sig = await computeHmacSha256B64Url(hmacSecret, "mob|" + phone10 + "|" + otp + "|" + exp + "|" + nonce);
+
+  return jsonResp({ ok: true, provider: smsRes.provider, expiresInSec: 300, challengeToken: metaB64 + "." + sig }, 200, corsHeaders, { "Cache-Control": "no-store" });
+}
+
+async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
+  const rawPhone = String((reqBody && reqBody.phone) || "").replace(/\D+/g, "");
+  const phone10 = rawPhone.length === 12 && rawPhone.startsWith("91") ? rawPhone.slice(2) : rawPhone;
+  const otp = String((reqBody && reqBody.otp) || "").replace(/\D+/g, "");
+  const challengeToken = String((reqBody && reqBody.challengeToken) || "").trim();
+
+  if (!/^[6-9]\d{9}$/.test(phone10) || otp.length !== 6 || challengeToken.indexOf(".") === -1) {
+    return jsonResp({ ok: false, error: "अमान्य Mobile Number या 6-Digit OTP।" }, 400, corsHeaders);
+  }
+  const sa = await loadFirebaseServiceAccount(env);
+  if (!sa) return jsonResp({ ok: false, error: "Firebase Service Account कॉन्फ़िगर नहीं है।" }, 503, corsHeaders);
+
+  const parts = challengeToken.split(".");
+  let meta;
+  try { meta = decodeJwtJson(parts[0]); }
+  catch (e) { return jsonResp({ ok: false, error: "अमान्य OTP टोकन — नया OTP मँगवाएँ।" }, 400, corsHeaders); }
+
+  if (!meta || meta.k !== "mob" || meta.t !== phone10 || Date.now() > Number(meta.exp || 0)) {
+    return jsonResp({ ok: false, error: "OTP की समय-सीमा (5 मिनट) समाप्त हो गई — नया OTP मँगवाएँ।" }, 400, corsHeaders);
+  }
+  const hmacSecret = await getOtpHmacSecret(env, sa);
+  const expectedSig = await computeHmacSha256B64Url(hmacSecret, "mob|" + phone10 + "|" + otp + "|" + meta.exp + "|" + meta.n);
+  if (!timingSafeEqualStr(expectedSig, parts[1])) {
+    return jsonResp({ ok: false, error: "गलत 6-Digit OTP — कृपया SMS दोबारा जाँचें।" }, 401, corsHeaders);
+  }
+
+  const dirDoc = await fetchPublicDirectoryDoc(env, PHONE_DIR_COL, phone10).catch(() => null);
+  if (!dirDoc || !dirDoc.uid) {
+    return jsonResp({ ok: false, error: "यह Mobile Number किसी प्रोफ़ाइल से लिंक नहीं मिला — कृपया 'Create & Link Profile' बनाएँ।" }, 404, corsHeaders);
+  }
+
+  const claims = { phone: phone10 };
+  if (dirDoc.email) claims.email = String(dirDoc.email).toLowerCase();
+  const customToken = await createFirebaseCustomToken(sa, String(dirDoc.uid), claims);
+
+  return jsonResp({ ok: true, uid: String(dirDoc.uid), email: String(dirDoc.email || ""), customToken }, 200, corsHeaders, { "Cache-Control": "no-store" });
+}
+
+async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
+  const email = String((reqBody && reqBody.email) || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return jsonResp({ ok: false, error: "कृपया सही Email ID दर्ज करें।" }, 400, corsHeaders);
+  }
+  const rl = checkOtpSendRateLimit(clientIp, "em_" + email);
+  if (!rl.allowed) {
+    return jsonResp({ ok: false, error: "बहुत अधिक OTP अनुरोध — कृपया " + rl.retryAfterSec + " सेकंड बाद प्रयास करें।" }, 429, corsHeaders);
+  }
+  const sa = await loadFirebaseServiceAccount(env);
+  if (!sa) {
+    return jsonResp({ ok: false, emailOtpNotConfigured: true, error: "FIREBASE_SERVICE_ACCOUNT_JSON Secret सेट नहीं है।" }, 503, corsHeaders);
+  }
+  const otp = generateSecure6DigitOtp();
+  const mailRes = await sendEmailOtpMessage(env, email, otp);
+  if (!mailRes.ok) {
+    return jsonResp({ ok: false, emailOtpNotConfigured: !!mailRes.emailOtpNotConfigured, error: mailRes.error }, mailRes.emailOtpNotConfigured ? 503 : 502, corsHeaders);
+  }
+  const exp = Date.now() + 5 * 60 * 1000;
+  const nonceBytes = new Uint8Array(8);
+  crypto.getRandomValues(nonceBytes);
+  const nonce = bytesToBase64Url(nonceBytes);
+  const hmacSecret = await getOtpHmacSecret(env, sa);
+  const metaB64 = strToBase64Url(JSON.stringify({ k: "em", t: email, exp, n: nonce }));
+  const sig = await computeHmacSha256B64Url(hmacSecret, "em|" + email + "|" + otp + "|" + exp + "|" + nonce);
+
+  return jsonResp({ ok: true, provider: mailRes.provider, expiresInSec: 300, challengeToken: metaB64 + "." + sig }, 200, corsHeaders, { "Cache-Control": "no-store" });
+}
+
+async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
+  const email = String((reqBody && reqBody.email) || "").trim().toLowerCase();
+  const otp = String((reqBody && reqBody.otp) || "").replace(/\D+/g, "");
+  const challengeToken = String((reqBody && reqBody.challengeToken) || "").trim();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || otp.length !== 6 || challengeToken.indexOf(".") === -1) {
+    return jsonResp({ ok: false, error: "अमान्य Email ID या 6-Digit OTP।" }, 400, corsHeaders);
+  }
+  const sa = await loadFirebaseServiceAccount(env);
+  if (!sa) return jsonResp({ ok: false, error: "Firebase Service Account कॉन्फ़िगर नहीं है।" }, 503, corsHeaders);
+
+  const parts = challengeToken.split(".");
+  let meta;
+  try { meta = decodeJwtJson(parts[0]); }
+  catch (e) { return jsonResp({ ok: false, error: "अमान्य OTP टोकन — नया OTP मँगवाएँ।" }, 400, corsHeaders); }
+
+  if (!meta || meta.k !== "em" || meta.t !== email || Date.now() > Number(meta.exp || 0)) {
+    return jsonResp({ ok: false, error: "OTP की समय-सीमा (5 मिनट) समाप्त हो गई — नया OTP मँगवाएँ।" }, 400, corsHeaders);
+  }
+  const hmacSecret = await getOtpHmacSecret(env, sa);
+  const expectedSig = await computeHmacSha256B64Url(hmacSecret, "em|" + email + "|" + otp + "|" + meta.exp + "|" + meta.n);
+  if (!timingSafeEqualStr(expectedSig, parts[1])) {
+    return jsonResp({ ok: false, error: "गलत 6-Digit OTP — कृपया अपना ईमेल दोबारा जाँचें।" }, 401, corsHeaders);
+  }
+
+  let uid = "";
+  const dirDoc = await fetchPublicDirectoryDoc(env, EMAIL_DIR_COL, emailToDocKey(email)).catch(() => null);
+  if (dirDoc && dirDoc.uid) {
+    uid = String(dirDoc.uid);
+  } else {
+    const adminUser = await lookupFirebaseUserByEmailAdmin(env, sa, email);
+    if (adminUser && adminUser.uid) uid = adminUser.uid;
+  }
+
+  if (!uid) {
+    return jsonResp({ ok: false, error: "इस Email ID (" + email + ") से कोई Student Profile नहीं मिली — कृपया पहले 'Create & Link Profile' बनाएँ।" }, 404, corsHeaders);
+  }
+
+  const customToken = await createFirebaseCustomToken(sa, uid, { email });
+  return jsonResp({ ok: true, uid, email, customToken }, 200, corsHeaders, { "Cache-Control": "no-store" });
+}
+
+// ============================================================================
+// 3. FIRESTORE REST DECODER + ATOMIC SHIELD VERIFIER
 // ============================================================================
 function decodeFsVal(v) {
   if (!v || typeof v !== "object") return null;
@@ -281,7 +709,6 @@ async function fetchBundleDocDirectNoCache(env, docId, optionalQueryKey) {
   return { ok: true, status: 200, data: decodeFsDoc(parsed) };
 }
 
-// मुख्य Atomic Shield Verifier — tier="student" (Student Lite ~110KB) व tier="full" (Master/Admin) दोनों समर्थित!
 async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
   const t0 = Date.now();
   const tier = String(requestedTier || "full").toLowerCase() === "student" ? "student" : "full";
@@ -291,7 +718,6 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
     let activeTier = tier;
     let fallbackToFull = false;
 
-    // यदि अभी पहली बार Student Lite Doc Sync नहीं हुआ है (404), तो सुरक्षित Full Bundle दें
     if (tier === "student" && (!manRes.ok || !manRes.data)) {
       manRes = await fetchBundleDocDirectNoCache(env, FULL_SHIELD_DOC_ID, optionalQueryKey);
       activeTier = "full";
@@ -343,7 +769,7 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
             chunkPrefix,
             chunkCount,
             missingChunkIndex: i,
-            error: "Shield Chunk '" + chunkPrefix + i + "' गायब या अधूरा है (HTTP " + cr.status + ") — Cloud Uploader से 'Shield Auto-Sync करें' दबाएँ।",
+            error: "Shield Chunk '" + chunkPrefix + i + "' गायब या अधूरा है (HTTP " + cr.status + ")",
             elapsedMs: Date.now() - t0
           };
         }
@@ -353,7 +779,6 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
         parts.push(cr.data.data);
       }
 
-      // 🚨 VERSION MISMATCH GUARD — यदि किसी भी Chunk का वर्ज़न Manifest से अलग है, तो तुरंत रोकें!
       const versionMismatch = chunkVersions.some((v) => v > 0 && v !== shieldVersion);
       if (versionMismatch) {
         return {
@@ -368,13 +793,7 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
           chunkVersions,
           chunkSizes,
           totalFeaturesCount,
-          error:
-            "अधूरा Sync मिला! Manifest v" +
-            shieldVersion +
-            " है पर Chunks [" +
-            chunkVersions.join(", ") +
-            "] हैं — Cloud Uploader से 'Shield Auto-Sync करें' दबाएँ।",
-          verdict: "MISMATCH DETECTED — कृपया Cloud Uploader में 1 बार पूरा 'Shield Auto-Sync करें' चलाएँ!",
+          error: "अधूरा Sync मिला! Manifest v" + shieldVersion + " है पर Chunks [" + chunkVersions.join(", ") + "] हैं।",
           elapsedMs: Date.now() - t0
         };
       }
@@ -420,7 +839,7 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
         chunkCount,
         chunkVersions,
         chunkSizes,
-        error: "Shield का jsCode खाली मिला — Cloud Uploader से 'Shield Auto-Sync करें' दबाएँ।",
+        error: "Shield का jsCode खाली मिला।",
         elapsedMs: Date.now() - t0
       };
     }
@@ -445,8 +864,8 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
       error: null,
       verdict:
         activeTier === "student"
-          ? ("STUDENT LITE 100% HEALTHY — केवल 4 Student Features (v" + shieldVersion + " • " + Math.round((cssText.length + jsCode.length) / 1024) + " KB Raw / ~" + Math.round((cssText.length + jsCode.length) / 4600) + " KB Brotli)!")
-          : ("SHIELD 100% HEALTHY — सभी Chunks v" + shieldVersion + " पर सत्यापित हैं! अब मुख्य वेबसाइट रिफ्रेश करते ही सभी " + (totalFeaturesCount || 23) + " Features ऑटो-माउंट हो जाएँगे!")
+          ? ("STUDENT LITE 100% HEALTHY (v" + shieldVersion + ")")
+          : ("SHIELD 100% HEALTHY — सभी Chunks v" + shieldVersion + " पर सत्यापित हैं!")
     };
   } catch (err) {
     return {
@@ -461,7 +880,7 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
 }
 
 // ============================================================================
-// 4. ROLE-AWARE HTML AUTO-RESCUE INJECTOR (STUDENT LITE vs MASTER/ADMIN FULL)
+// 4. ROLE-AWARE HTML AUTO-RESCUE INJECTOR
 // ============================================================================
 function buildHtmlAutoRescueSnippet() {
   return [
@@ -733,10 +1152,9 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
     docPath +
     (qs.toString() ? ("?" + qs.toString()) : "");
 
-  // 🛡️ Zero-Cache Shield: Shield डॉक्स को कभी 24-घंटे कैश में न फँसाएँ (ताकि पुराने/नए Chunks कभी मिक्स न हों)
   const edgeTtl = isShieldDoc ? 0 : (isVolatile ? 15 : 3600);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request("https://ug-edge-cache.internal/fs-v67/" + projectId + "/" + docPath, { method: "GET" });
+  const cacheKey = new Request("https://ug-edge-cache.internal/fs-v69/" + projectId + "/" + docPath, { method: "GET" });
 
   if (!bypass && edgeTtl > 0 && cache) {
     try {
@@ -1191,12 +1609,10 @@ export default {
 
       // ==================== GET ROUTES ====================
       if (request.method === "GET") {
-        // 1. /fs/* Edge CDN (Zero-Cache for Shield Docs!)
         if (pathname.startsWith("/fs/")) {
           return await handleEdgeFirestore(request, env, ctx, url, corsHeaders);
         }
 
-        // 2. /diagnose-shield — 100% Live X-Ray (Full + Student Lite दोनों की जांच + Version Mismatch Alert!)
         if (pathname === "/diagnose-shield" || pathname === "/api/diagnose-shield") {
           const [fullDiag, stuDiag] = await Promise.all([
             loadVerifiedShieldBundle(env, url.searchParams.get("key"), "full"),
@@ -1227,14 +1643,13 @@ export default {
           );
         }
 
-        // 3. /shield-bundle?tier=student|full(&v=521) — Atomic Verified + Versioned Edge Cache + Brotli!
         if (pathname === "/shield-bundle" || pathname === "/api/shield-bundle") {
           const reqTier = (url.searchParams.get("tier") || "full").toLowerCase() === "student" ? "student" : "full";
           const reqVer = String(url.searchParams.get("v") || "").replace(/[^0-9]/g, "");
           const bypass = url.searchParams.has("t") || url.searchParams.has("fresh") || !reqVer;
           const cache = typeof caches !== "undefined" ? caches.default : null;
           const cacheKey = new Request(
-            "https://ug-edge-cache.internal/shield-v67/" + projectId + "/" + reqTier + "/v" + reqVer,
+            "https://ug-edge-cache.internal/shield-v69/" + projectId + "/" + reqTier + "/v" + reqVer,
             { method: "GET" }
           );
 
@@ -1296,11 +1711,20 @@ export default {
           return response;
         }
 
-        // 4. /health — Live Worker & 20-Key Health Check
         if (pathname === "/health" || pathname === "/api/health") {
-          const keyInfo = await collectAll20Keys(env, null, null);
+          const [keyInfo, sa, s2f, sf2, sm9, rsd, brv] = await Promise.all([
+            collectAll20Keys(env, null, null),
+            loadFirebaseServiceAccount(env),
+            resolveEnvString(env && env.SMS_2FACTOR_API_KEY),
+            resolveEnvString(env && env.FAST2SMS_API_KEY),
+            resolveEnvString(env && env.MSG91_AUTH_KEY),
+            resolveEnvString(env && env.RESEND_API_KEY),
+            resolveEnvString(env && env.BREVO_API_KEY)
+          ]);
           const lb = {};
           modelSpeedMap.forEach((v, k) => { lb[k] = v + "ms"; });
+          const mobileProvider = s2f ? "2Factor.in" : (sf2 ? "Fast2SMS" : (sm9 ? "MSG91" : "NOT_CONFIGURED"));
+          const emailProvider = rsd ? "Resend" : (brv ? "Brevo" : "NOT_CONFIGURED");
           return jsonResp(
             {
               ok: true,
@@ -1310,12 +1734,21 @@ export default {
               workerHost: url.host,
               cors: "ENABLED",
               assetsBound: !!(env && env.ASSETS),
+              firebaseServiceAccountReady: !!sa,
+              mobileOtpReady: !!(sa && mobileProvider !== "NOT_CONFIGURED"),
+              mobileOtpProvider: mobileProvider,
+              emailOtpReady: !!(sa && emailProvider !== "NOT_CONFIGURED"),
+              emailOtpProvider: emailProvider,
               keys: keyInfo.keys.length,
               configuredServerKeys: keyInfo.keys.length,
               aizaKeysCount: keyInfo.aizaCount,
               aq2026KeysCount: keyInfo.aqCount,
               sub1sFastModels: SUB_1S_FAST_MODELS,
               routes: [
+                "/auth/send-otp",
+                "/auth/verify-otp",
+                "/auth/send-email-otp",
+                "/auth/verify-email-otp",
                 "/diagnose-shield",
                 "/shield-bundle?tier=student",
                 "/shield-bundle?tier=full",
@@ -1335,7 +1768,6 @@ export default {
           );
         }
 
-        // 5. /speed-20key & /test-live — Live Sub-1s Model Benchmark
         if (pathname === "/speed-20key" || pathname === "/test-live") {
           const keyInfo = await collectAll20Keys(env, null, null);
           if (!keyInfo.keys.length) {
@@ -1373,7 +1805,6 @@ export default {
           );
         }
 
-        // 6. Static Website Hosting via Cloudflare ASSETS (with Role-Aware Atomic Shield Auto-Rescue)
         if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
           return await serveAssetsWithShieldRescue(request, env, url);
         }
@@ -1386,12 +1817,31 @@ export default {
         );
       }
 
-      // ==================== POST ROUTES (AI 20-KEY ENGINE) ====================
+      // ==================== POST ROUTES ====================
       if (request.method !== "POST") {
         return jsonResp({ error: "Method Not Allowed" }, 405, corsHeaders);
       }
 
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+
+      // 1. Mobile SMS OTP & Email 6-Digit OTP Auth Routes
+      if (
+        pathname === "/auth/send-otp" ||
+        pathname === "/auth/verify-otp" ||
+        pathname === "/auth/send-email-otp" ||
+        pathname === "/auth/verify-email-otp"
+      ) {
+        const rawOtpTxt = await request.text();
+        let otpBody = {};
+        try { otpBody = JSON.parse(rawOtpTxt || "{}"); }
+        catch (e) { return jsonResp({ ok: false, error: "Invalid JSON" }, 400, corsHeaders); }
+        if (pathname === "/auth/send-otp") return await handleAuthSendOtp(env, otpBody, clientIp, corsHeaders);
+        if (pathname === "/auth/verify-otp") return await handleAuthVerifyOtp(env, otpBody, corsHeaders);
+        if (pathname === "/auth/send-email-otp") return await handleAuthSendEmailOtp(env, otpBody, clientIp, corsHeaders);
+        return await handleAuthVerifyEmailOtp(env, otpBody, corsHeaders);
+      }
+
+      // 2. AI 20-Key Routes
       const maxRpm = Math.max(80, Number((env && env.RATE_LIMIT_PER_MIN) || 800));
       const rl = checkEdgeRateLimit(clientIp, maxRpm);
       if (!rl.allowed) {
@@ -1437,7 +1887,6 @@ export default {
 
       let res;
       if (isGtUltra) {
-        // ⚡ GENRATE TEST Ultra AI v15.6 & Background Mobile Governor Route
         res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, {
           tokenCap: 8192,
           firstTimeoutMs: 32000,
@@ -1445,7 +1894,6 @@ export default {
           maxAttempts: 4
         });
       } else if (isStudioPage) {
-        // 🎬 Bilingual Studio v21.5 Vision OCR + Zero-Mismatch Route
         res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, {
           tokenCap: 8192,
           firstTimeoutMs: 26000,
@@ -1453,7 +1901,6 @@ export default {
           maxAttempts: 4
         });
       } else if (isMicroShard) {
-        // ⚡ GENRATE TEST 20-Key 1x1 Micro Route
         res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, {
           tokenCap: 2048,
           firstTimeoutMs: 11000,
@@ -1461,7 +1908,6 @@ export default {
           maxAttempts: 4
         });
       } else {
-        // 🏎️ Standard /stream & / Parallel Model Racing Route
         res = await callGeminiUltraRace(keyInfo.keys, norm.requestedModel, norm.payload, norm.isStream, pinnedKeyIdx);
       }
 
