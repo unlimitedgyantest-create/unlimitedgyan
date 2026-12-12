@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
+<meta charset="UTF-8">
+<link id="ug-inline-favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f172a' stroke='%23fbbf24' stroke-width='4'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial' font-weight='900' font-size='26' fill='%2338bdf8'%3EUG%3C/text%3E%3C/svg%3E">
 <style id="ug-display-mode-style">
 html[data-ug-mode="mobile"], html[data-ug-mode="mobile"] body {
 overflow-x: hidden;
@@ -56,7 +58,7 @@ window.__UG_SYNC_DEVICE_CHANGES__(active);
 window.__UG_APPLY_DISPLAY_MODE__ = applySmartAutoMode;
 applySmartAutoMode();
 document.addEventListener("DOMContentLoaded", applySmartAutoMode);
-window.addEventListener("resize", applySmartAutoMode);
+var _ugResW = window.innerWidth, _ugResT = null; window.addEventListener("resize", function () { if (window.innerWidth === _ugResW) return; _ugResW = window.innerWidth; clearTimeout(_ugResT); _ugResT = setTimeout(applySmartAutoMode, 150); }, { passive: true });
 window.addEventListener("orientationchange", applySmartAutoMode);
 })();
 </script>
@@ -93,7 +95,7 @@ var fbD0 = savedLogo0 ? "none" : "flex";
 var src0 = savedLogo0 ? (" src=\"" + savedLogo0.replace(/"/g, "&quot;") + "\"") : "";
 var err0 = "this.style.display=\"none\";var f=document.getElementById(\"ug-loader-brand-fb\");if(f)f.style.display=\"flex\";";
 el.innerHTML = "<div style=\"font-size:28px;font-weight:900;letter-spacing:0.8px;line-height:1.15;text-shadow:0 0 18px rgba(56,189,248,0.55),0 0 32px rgba(251,191,36,0.28);\"><span style=\"color:#ffffff;\">Unlimited </span><span style=\"color:#38bdf8;\">Gyan</span></div><div style=\"position:relative;width:104px;height:104px;display:flex;align-items:center;justify-content:center;\"><div style=\"position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,0.38) 0%,rgba(251,191,36,0.18) 52%,transparent 74%);filter:blur(8px);pointer-events:none;\"></div><div style=\"position:absolute;inset:0;border-radius:50%;border:2.8px solid rgba(56,189,248,0.18);border-top-color:#38bdf8;border-right-color:#fbbf24;animation:ugZeroFlashSpin 1.1s linear infinite;box-shadow:0 0 28px rgba(56,189,248,0.45);\"></div><img id=\"ug-loader-brand-img\"" + src0 + " alt=\"Unlimited Gyan\" onerror=\"" + err0 + "\" style=\"display:" + imgD0 + ";width:76px;height:76px;border-radius:50%;object-fit:cover;position:relative;z-index:2;border:2px solid rgba(251,191,36,0.85);box-shadow:0 0 24px rgba(56,189,248,0.65),0 0 42px rgba(251,191,36,0.32);background:#0b1324;\" /><div id=\"ug-loader-brand-fb\" style=\"display:" + fbD0 + ";position:relative;z-index:2;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1e3a8a 0%,#0b1324 78%);border:2.2px solid #fbbf24;box-shadow:0 0 22px rgba(56,189,248,0.55);align-items:center;justify-content:center;flex-direction:column;color:#fde68a;font-weight:900;font-size:19px;letter-spacing:1px;\"><span>UG</span><span style=\"font-size:7px;color:#7dd3fc;letter-spacing:0.6px;margin-top:1px;\">UNLIMITED GYAN</span></div></div>";
-document.documentElement.appendChild(el);
+(document.body || document.documentElement).appendChild(el);
 }
 setTimeout(function () {
 if (window.__UG_CLOUD_SHIELD_EXECUTED__) return;
@@ -103,7 +105,6 @@ if (c && c.parentNode) c.parentNode.removeChild(c);
 }, isRem ? 3500 : 2500);
 })();
 </script>
-<meta charset="UTF-8">
 <meta id="ug-viewport-meta" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -111,25 +112,14 @@ if (c && c.parentNode) c.parentNode.removeChild(c);
 <meta name="theme-color" content="#0f172a">
 <title>Unlimited Gyan Test</title>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-<link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Inter:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css'">
-<script>
-window.MathJax = {
-tex: { inlineMath: [["\\(", "\\)"], ["$", "$"]], displayMath: [["\\[", "\\]"], ["$$", "$$"]], processEscapes: true },
-options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] },
-startup: { typeset: false }
-};
-</script>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
+<script id="ug-lazy-mathjax">(function(){var p=null;function load(){if(p)return p;p=new Promise(function(r){window.MathJax={tex:{inlineMath:[["\\(","\\)"],["$","$"]],displayMath:[["\\[","\\]"],["$$","$$"]],processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},startup:{typeset:false,pageReady:function(){r(window.MathJax);}}};var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js";s.async=true;s.onerror=function(){r(null);};document.head.appendChild(s);});return p;}window.MathJax={typesetClear:function(){},typesetPromise:function(els){var l=Array.isArray(els)?els:[document.body];if(!l.some(function(e){return e&&/(\$|\\\(|\\\[)/.test(e.textContent||"");}))return Promise.resolve();return load().then(function(m){return m&&m.typesetPromise?m.typesetPromise(els):undefined;});}};})();</script>
+<script id="ug-lazy-razorpay">window.__UG_LOAD_RAZORPAY__=function(){if(window.Razorpay)return Promise.resolve(window.Razorpay);if(window.__ugRzpP)return window.__ugRzpP;window.__ugRzpP=new Promise(function(res,rej){var s=document.createElement("script");s.src="https://checkout.razorpay.com/v1/checkout.js";s.async=true;s.onload=function(){res(window.Razorpay);};s.onerror=function(){window.__ugRzpP=null;rej(new Error("Razorpay load failed"));};document.head.appendChild(s);});return window.__ugRzpP;};</script>
 <script>(function(){var w=console.warn;console.warn=function(){if(typeof arguments[0]==="string"&&arguments[0].indexOf("cdn.tailwindcss.com")!==-1)return;return w.apply(console,arguments);};})();</script>
 <script async src="https://cdn.tailwindcss.com"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-<script defer src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
 (function () {
 "use strict";
@@ -174,10 +164,10 @@ var BUNDLE_COL = "cloud_code_bundle";
 var CACHE_DB_NAME = "UGT_AutoSync_DB_" + firebaseConfig.projectId;
 var CACHE_STORE = "bundles";
 var CACHE_SCHEMA = 8;
-var BUILD_SYNC_ID = "sync_1796895576238_b3_r101";
-var EXPECTED_BASE_VERSION = 3;
+var BUILD_SYNC_ID = "sync_1797093468059_b4_r101";
+var EXPECTED_BASE_VERSION = 4;
 var USE_CLOUD_SHIELD = true;
-var EXPECTED_SHIELD_VERSION = 579;
+var EXPECTED_SHIELD_VERSION = 641;
 var params = new URLSearchParams(window.location.search);
 var targetPageId = (window.__UG_PREVIEW_PAGE_ID__ || params.get("page") || "").replace(/[^a-zA-Z0-9_]/g, "");
 var forceFresh = params.has("fresh") || params.has("nocache");
@@ -853,7 +843,7 @@ loadedInActiveMode: window.__UG_LOADED_UPDATES__.slice(),
 isolatedMobileCount: deferredPatchesByMode.mobile.length,
 isolatedDesktopCount: deferredPatchesByMode.desktop.length
 };
-window.addEventListener("resize", function () { void syncDeviceScopedChanges(getLiveSensedDeviceMode()); });
+var _ugSyncW = window.innerWidth, _ugSyncT = null; window.addEventListener("resize", function () { if (window.innerWidth === _ugSyncW) return; _ugSyncW = window.innerWidth; clearTimeout(_ugSyncT); _ugSyncT = setTimeout(function () { void syncDeviceScopedChanges(getLiveSensedDeviceMode()); }, 160); }, { passive: true });
 window.addEventListener("orientationchange", function () { setTimeout(function () { void syncDeviceScopedChanges(getLiveSensedDeviceMode()); }, 120); });
 startMasterAdminAutoUpgradeWatcher();
 var bs = document.getElementById("ug-boot-loader-style"); if (bs && !document.getElementById("ug-cloud-loader-ui")) bs.remove();
