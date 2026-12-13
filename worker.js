@@ -1,88 +1,56 @@
-// ============================================================================
-// UNLIMITED GYAN — v7.1 ALL-IN-ONE FORTRESS WORKER (0 SYNTAX ERRORS)
-// URL: https://unlimitedgyan.unlimitedgyantest.workers.dev/
-//
-// New Upgrades in v7.1 (ALL v7.0 Features 100% Preserved):
-//  1. 403 PERMISSION_DENIED Permanent Auto-Bypass:
-//     - Automatically quarantines any 401/403 dead key for 6 hours.
-//     - Keeps trying healthy keys on the #1 LIVE model (`gemini-3.5-flash-lite`)
-//       instead of switching to 404/503 models when a single key fails!
-//     - Up to 10-key failover per request + direct Vertex AI cache for AQ. keys.
-//  2. Dead `gemini-2.5-flash-lite` (404) Removed & Auto-Remapped to `gemini-3.5-flash-lite`.
-//  3. NEW `/check-20keys` Live Scanner Route:
-//     - Tests ALL 20 configured keys in parallel (~1s) against `gemini-3.5-flash-lite`
-//       and reports exact working vs 403-blocked slots + auto-quarantines bad keys.
-//  4. All Previous v7.0 Updates Preserved 100%:
-//     - Same-Origin Google Auth Proxy (`/__/auth/*` & `/__/firebase/*`)
-//     - Dual-Delivery Mobile + Email OTP + Server Password Reset (`/auth/*`)
-//     - Student Mobile Lite + Full Shield (`/shield-bundle`, `/diagnose-shield`)
-//     - /gt-ultra, /studio-page, /micro-q, /stream, /fs/, /health, /speed-20key
-// ============================================================================
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-const WORKER_VERSION = "7.1-403-auto-bypass-20key-scanner";
-const DEFAULT_PROJECT_ID = "unlimited-gyan1";
-const APP_ID = "unlimited-gyan-secure-app";
-const BUNDLE_COL = "cloud_code_bundle";
-const PHONE_DIR_COL = "phone_directory";
-const EMAIL_DIR_COL = "email_directory";
-const ALLOWED_PUBLIC_PREFIX = "artifacts/unlimited-gyan-secure-app/public/data/";
-const FULL_SHIELD_DOC_ID = "permanent_shield_bundle";
-const STUDENT_LITE_SHIELD_DOC_ID = "permanent_shield_student_lite";
-
-// केवल सक्रिय व सत्यापित 2026 मॉडल्स (`gemini-2.5-flash-lite` 404 होने के कारण हटाया गया)
-const SUB_1S_FAST_MODELS = [
+// worker.js
+var WORKER_VERSION = "7.1-403-auto-bypass-20key-scanner";
+var DEFAULT_PROJECT_ID = "unlimited-gyan1";
+var BUNDLE_COL = "cloud_code_bundle";
+var PHONE_DIR_COL = "phone_directory";
+var EMAIL_DIR_COL = "email_directory";
+var ALLOWED_PUBLIC_PREFIX = "artifacts/unlimited-gyan-secure-app/public/data/";
+var FULL_SHIELD_DOC_ID = "permanent_shield_bundle";
+var STUDENT_LITE_SHIELD_DOC_ID = "permanent_shield_student_lite";
+var SUB_1S_FAST_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
   "gemini-4-hydrogen"
 ];
-
-const ALL_2026_FAST_MODELS = [
+var ALL_2026_FAST_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
   "gemini-4-hydrogen"
 ];
-
-const SLOW_OR_PAID_OR_DEAD_RE = /^(?:gemini-4-(?:neon|carbon|argon)|gemini-3\.1-pro|gemini-3-flash-preview|gemini-2\.5-pro|gemini-2\.5-flash(?:-lite)?$|gemini-2\.0-flash|gemini-1\.5-)/i;
-
-// इन-मेमोरी हेल्थ, 403-ब्लैकलिस्ट व रेट-लिमिट स्टेट
-let keyRrCursor = 0;
-const keyCooldownMap = new Map();
-const keyDead403Map = new Map();
-const keyPreferVertexSet = new Set();
-const modelCooldownMap = new Map();
-const disabledModelMap = new Map();
-const modelSpeedMap = new Map();
-const ipRateMap = new Map();
-const otpRateMap = new Map();
-let googleJwksCache = { keys: [], fetchedAt: 0 };
-let adminAccessTokenCache = { token: "", expiresAt: 0 };
-
-// ============================================================================
-// 1. 100% CORS-SAFE + SECURITY HEADERS
-// ============================================================================
+var SLOW_OR_PAID_OR_DEAD_RE = /^(?:gemini-4-(?:neon|carbon|argon)|gemini-3\.1-pro|gemini-3-flash-preview|gemini-2\.5-pro|gemini-2\.5-flash(?:-lite)?$|gemini-2\.0-flash|gemini-1\.5-)/i;
+var keyRrCursor = 0;
+var keyCooldownMap = /* @__PURE__ */ new Map();
+var keyDead403Map = /* @__PURE__ */ new Map();
+var keyPreferVertexSet = /* @__PURE__ */ new Set();
+var modelCooldownMap = /* @__PURE__ */ new Map();
+var disabledModelMap = /* @__PURE__ */ new Map();
+var modelSpeedMap = /* @__PURE__ */ new Map();
+var ipRateMap = /* @__PURE__ */ new Map();
+var otpRateMap = /* @__PURE__ */ new Map();
+var googleJwksCache = { keys: [], fetchedAt: 0 };
+var adminAccessTokenCache = { token: "", expiresAt: 0 };
 function buildCorsHeaders(request) {
-  const origin = (request && request.headers && request.headers.get("Origin")) || "";
-  const reqHeaders =
-    (request && request.headers && request.headers.get("Access-Control-Request-Headers")) ||
-    "Content-Type, Authorization, x-goog-api-key, Accept, X-UG-Client, X-UG-Race-Mode, X-UG-Hyper-Shard, X-UG-Key-Index, X-UG-Micro-Shard, X-UG-Studio-Page, X-UG-GT-Ultra, Cache-Control";
-
+  const origin = request && request.headers && request.headers.get("Origin") || "";
+  const reqHeaders = request && request.headers && request.headers.get("Access-Control-Request-Headers") || "Content-Type, Authorization, x-goog-api-key, Accept, X-UG-Client, X-UG-Race-Mode, X-UG-Hyper-Shard, X-UG-Key-Index, X-UG-Micro-Shard, X-UG-Studio-Page, X-UG-GT-Ultra, Cache-Control";
   return {
     "Access-Control-Allow-Origin": origin && origin !== "null" ? origin : "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
     "Access-Control-Allow-Headers": reqHeaders,
-    "Access-Control-Expose-Headers":
-      "X-UG-Model-Used, X-UG-Key-Slot, X-UG-Keys-Total, X-UG-Endpoint, X-UG-Latency-Ms, X-UG-TTFB-Ms, X-UG-Racer-Winner, X-UG-Micro-Shard, X-UG-Studio-Page, X-UG-GT-Ultra, X-UG-Edge-Cache, X-UG-Shield-Version, X-UG-Shield-Tier",
+    "Access-Control-Expose-Headers": "X-UG-Model-Used, X-UG-Key-Slot, X-UG-Keys-Total, X-UG-Endpoint, X-UG-Latency-Ms, X-UG-TTFB-Ms, X-UG-Racer-Winner, X-UG-Micro-Shard, X-UG-Studio-Page, X-UG-GT-Ultra, X-UG-Edge-Cache, X-UG-Shield-Version, X-UG-Shield-Tier",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
     "X-UG-Fortress": "v" + WORKER_VERSION
   };
 }
-
+__name(buildCorsHeaders, "buildCorsHeaders");
 function jsonResp(obj, status, baseHeaders, extraHeaders) {
   return new Response(JSON.stringify(obj, null, 2), {
     status: status || 200,
@@ -94,10 +62,7 @@ function jsonResp(obj, status, baseHeaders, extraHeaders) {
     )
   });
 }
-
-// ============================================================================
-// 2. 20-KEY GEMINI VAULT (AIza + 2026 AQ. + CLOUDFLARE SECRETS STORE)
-// ============================================================================
+__name(jsonResp, "jsonResp");
 async function resolveEnvString(val) {
   try {
     if (typeof val === "string") return val;
@@ -105,10 +70,11 @@ async function resolveEnvString(val) {
       const resolved = await val.get();
       return typeof resolved === "string" ? resolved : "";
     }
-  } catch (e) {}
+  } catch (e) {
+  }
   return "";
 }
-
+__name(resolveEnvString, "resolveEnvString");
 function extractGeminiTokens(rawStr, allowGeneric) {
   const s = String(rawStr || "").trim();
   if (!s) return [];
@@ -117,7 +83,6 @@ function extractGeminiTokens(rawStr, allowGeneric) {
   if (aiza && aiza.length) aiza.forEach((k) => out.push(k.trim()));
   const aq = s.match(/AQ\.[0-9A-Za-z_.-]{30,120}/g);
   if (aq && aq.length) aq.forEach((k) => out.push(k.trim()));
-
   if (allowGeneric && !out.length) {
     s.split(/[\r\n,;|\s]+/).forEach((part) => {
       const c = part.trim().replace(/^["'`]+|["'`]+$/g, "").trim();
@@ -126,11 +91,15 @@ function extractGeminiTokens(rawStr, allowGeneric) {
   }
   return out;
 }
-
+__name(extractGeminiTokens, "extractGeminiTokens");
 function buildExplicitKeyNameCandidates() {
   const names = [
-    "GEMINI_API_KEY", "GEMINI_API_KEYS", "GEMINI_KEYS_POOL",
-    "GOOGLE_API_KEY", "Gemini_API_Key", "Gemini_API_Keys"
+    "GEMINI_API_KEY",
+    "GEMINI_API_KEYS",
+    "GEMINI_KEYS_POOL",
+    "GOOGLE_API_KEY",
+    "Gemini_API_Key",
+    "Gemini_API_Keys"
   ];
   for (let i = 1; i <= 25; i++) {
     names.push("Gemini_API_Key_" + i);
@@ -140,66 +109,77 @@ function buildExplicitKeyNameCandidates() {
   }
   return names;
 }
-
+__name(buildExplicitKeyNameCandidates, "buildExplicitKeyNameCandidates");
 async function collectAll20Keys(env, request, reqBody) {
   const rawList = [];
-  const visited = new Set();
-  const skipSet = new Set([
-    "ASSETS", "ALLOWED_ORIGINS", "STRICT_ORIGIN", "REQUIRE_AUTH",
-    "RATE_LIMIT_PER_MIN", "ALLOW_CLIENT_KEY", "SAME_ORIGIN_GOOGLE_AUTH",
-    "FIREBASE_SERVICE_ACCOUNT_JSON", "SMS_2FACTOR_API_KEY", "SMS_2FACTOR_TEMPLATE",
-    "FAST2SMS_API_KEY", "MSG91_AUTH_KEY", "MSG91_TEMPLATE_ID",
-    "RESEND_API_KEY", "BREVO_API_KEY", "EMAIL_FROM", "OTP_HMAC_SECRET"
+  const visited = /* @__PURE__ */ new Set();
+  const skipSet = /* @__PURE__ */ new Set([
+    "ASSETS",
+    "ALLOWED_ORIGINS",
+    "STRICT_ORIGIN",
+    "REQUIRE_AUTH",
+    "RATE_LIMIT_PER_MIN",
+    "ALLOW_CLIENT_KEY",
+    "SAME_ORIGIN_GOOGLE_AUTH",
+    "FIREBASE_SERVICE_ACCOUNT_JSON",
+    "SMS_2FACTOR_API_KEY",
+    "SMS_2FACTOR_TEMPLATE",
+    "FAST2SMS_API_KEY",
+    "MSG91_AUTH_KEY",
+    "MSG91_TEMPLATE_ID",
+    "RESEND_API_KEY",
+    "BREVO_API_KEY",
+    "EMAIL_FROM",
+    "OTP_HMAC_SECRET"
   ]);
-
   try {
     if (env && typeof env === "object") {
-      const discovered = new Set();
-      try { Object.keys(env).forEach((k) => discovered.add(k)); } catch (e) {}
-      try { Object.getOwnPropertyNames(env).forEach((k) => discovered.add(k)); } catch (e) {}
+      const discovered = /* @__PURE__ */ new Set();
+      try {
+        Object.keys(env).forEach((k) => discovered.add(k));
+      } catch (e) {
+      }
+      try {
+        Object.getOwnPropertyNames(env).forEach((k) => discovered.add(k));
+      } catch (e) {
+      }
       buildExplicitKeyNameCandidates().forEach((k) => discovered.add(k));
-
-      const sortedNames = Array.from(discovered).sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+      const sortedNames = Array.from(discovered).sort(
+        (a, b) => a.localeCompare(b, void 0, { numeric: true, sensitivity: "base" })
       );
-
       for (let i = 0; i < sortedNames.length; i++) {
         const envName = sortedNames[i];
         if (visited.has(envName)) continue;
         visited.add(envName);
-
         const up = String(envName || "").toUpperCase();
-        if (
-          skipSet.has(up) || up.includes("FIREBASE") || up.includes("SMS") ||
-          up.includes("MSG91") || up.includes("OTP") || up.includes("RESEND") ||
-          up.includes("BREVO") || up.includes("EMAIL_") || up.includes("GOOGLE_AUTH")
-        ) continue;
-
+        if (skipSet.has(up) || up.includes("FIREBASE") || up.includes("SMS") || up.includes("MSG91") || up.includes("OTP") || up.includes("RESEND") || up.includes("BREVO") || up.includes("EMAIL_") || up.includes("GOOGLE_AUTH")) continue;
         let envVal;
-        try { envVal = env[envName]; } catch (e) { continue; }
-        if (envVal === undefined || envVal === null) continue;
-
+        try {
+          envVal = env[envName];
+        } catch (e) {
+          continue;
+        }
+        if (envVal === void 0 || envVal === null) continue;
         const strVal = await resolveEnvString(envVal);
         if (!strVal) continue;
-
         const isGeminiVar = /GEMINI|GOOGLE_API|GENAI|API_KEY/i.test(up);
         extractGeminiTokens(strVal, isGeminiVar).forEach((t) => rawList.push({ token: t, envName }));
       }
     }
-  } catch (e) {}
-
+  } catch (e) {
+  }
   try {
-    if (String((env && env.ALLOW_CLIENT_KEY) || "true").toLowerCase() !== "false" && request) {
+    if (String(env && env.ALLOW_CLIENT_KEY || "true").toLowerCase() !== "false" && request) {
       const hKey = String(request.headers.get("x-goog-api-key") || "").trim();
       const bKey = reqBody && reqBody.apiKey ? String(reqBody.apiKey).trim() : "";
       extractGeminiTokens(hKey, true).forEach((t) => rawList.push({ token: t, envName: "client_header" }));
       extractGeminiTokens(bKey, true).forEach((t) => rawList.push({ token: t, envName: "client_body" }));
     }
-  } catch (e) {}
-
+  } catch (e) {
+  }
   const unique = [];
   const meta = [];
-  const seen = new Set();
+  const seen = /* @__PURE__ */ new Set();
   let aizaCount = 0;
   let aqCount = 0;
   for (let j = 0; j < rawList.length; j++) {
@@ -216,20 +196,15 @@ async function collectAll20Keys(env, request, reqBody) {
   }
   return { keys: unique, meta, aizaCount, aqCount };
 }
-
-// ============================================================================
-// 2.3 SAME-ORIGIN FIREBASE AUTH REVERSE PROXY (/__/auth/* & /__/firebase/*)
-// ============================================================================
+__name(collectAll20Keys, "collectAll20Keys");
 async function handleFirebaseAuthReverseProxy(request, env, url) {
-  const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_PROJECT_ID).trim();
+  const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
   const targetOrigin = "https://" + projectId + ".firebaseapp.com";
   const targetUrl = targetOrigin + url.pathname + (url.search || "");
-
   const fwdHeaders = new Headers(request.headers);
   fwdHeaders.delete("host");
   fwdHeaders.set("x-forwarded-host", url.host);
   fwdHeaders.set("x-forwarded-proto", "https");
-
   const init = {
     method: request.method,
     headers: fwdHeaders,
@@ -238,14 +213,10 @@ async function handleFirebaseAuthReverseProxy(request, env, url) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     init.body = request.body;
   }
-
   const upstream = await fetch(targetUrl, init);
   const respHeaders = new Headers(upstream.headers);
-
   try {
-    const setCookies = typeof upstream.headers.getSetCookie === "function"
-      ? upstream.headers.getSetCookie()
-      : (upstream.headers.has("set-cookie") ? [upstream.headers.get("set-cookie")] : []);
+    const setCookies = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : upstream.headers.has("set-cookie") ? [upstream.headers.get("set-cookie")] : [];
     if (setCookies && setCookies.length) {
       respHeaders.delete("set-cookie");
       const fbDomainRe = new RegExp(";\\s*Domain=[^;]*firebaseapp\\.com", "gi");
@@ -253,57 +224,45 @@ async function handleFirebaseAuthReverseProxy(request, env, url) {
         if (ck) respHeaders.append("set-cookie", String(ck).replace(fbDomainRe, ""));
       });
     }
-  } catch (e) {}
-
+  } catch (e) {
+  }
   return new Response(upstream.body, {
     status: upstream.status,
     statusText: upstream.statusText,
     headers: respHeaders
   });
 }
-
-// ============================================================================
-// 2.5 DUAL-DELIVERY MOBILE + EMAIL OTP & SERVER PASSWORD UPDATE ENGINE
-// ============================================================================
+__name(handleFirebaseAuthReverseProxy, "handleFirebaseAuthReverseProxy");
 function bytesToBase64Url(buf) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let bin = "";
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
-
+__name(bytesToBase64Url, "bytesToBase64Url");
 function strToBase64Url(str) {
   return bytesToBase64Url(new TextEncoder().encode(String(str || "")));
 }
-
+__name(strToBase64Url, "strToBase64Url");
 function pemToArrayBuffer(pem) {
-  const b64 = String(pem || "")
-    .replace(/\\n/g, "\n")
-    .replace(/-----BEGIN [A-Z ]+-----/g, "")
-    .replace(/-----END [A-Z ]+-----/g, "")
-    .replace(/\s+/g, "");
+  const b64 = String(pem || "").replace(/\\n/g, "\n").replace(/-----BEGIN [A-Z ]+-----/g, "").replace(/-----END [A-Z ]+-----/g, "").replace(/\s+/g, "");
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes.buffer;
 }
-
+__name(pemToArrayBuffer, "pemToArrayBuffer");
 function emailToDocKey(email) {
-  return String(email || "").trim().toLowerCase()
-    .replace(/_/g, "__")
-    .replace(/@/g, "_at_")
-    .replace(/\./g, "_d_")
-    .replace(/[^a-z0-9_]/g, "_x_")
-    .slice(0, 120);
+  return String(email || "").trim().toLowerCase().replace(/_/g, "__").replace(/@/g, "_at_").replace(/\./g, "_d_").replace(/[^a-z0-9_]/g, "_x_").slice(0, 120);
 }
-
+__name(emailToDocKey, "emailToDocKey");
 function maskEmailSimple(email) {
   const s = String(email || "").trim().toLowerCase();
   const idx = s.indexOf("@");
   if (idx <= 1) return s;
   return s.slice(0, Math.min(3, idx)) + "***" + s.slice(idx);
 }
-
+__name(maskEmailSimple, "maskEmailSimple");
 async function computeHmacSha256B64Url(secretStr, messageStr) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -315,7 +274,7 @@ async function computeHmacSha256B64Url(secretStr, messageStr) {
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(String(messageStr)));
   return bytesToBase64Url(sig);
 }
-
+__name(computeHmacSha256B64Url, "computeHmacSha256B64Url");
 function timingSafeEqualStr(a, b) {
   const sa = String(a || ""), sb = String(b || "");
   if (sa.length !== sb.length) return false;
@@ -323,43 +282,44 @@ function timingSafeEqualStr(a, b) {
   for (let i = 0; i < sa.length; i++) diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
   return diff === 0;
 }
-
+__name(timingSafeEqualStr, "timingSafeEqualStr");
 function generateSecure6DigitOtp() {
   const arr = new Uint32Array(1);
   crypto.getRandomValues(arr);
-  return String(100000 + (arr[0] % 900000));
+  return String(1e5 + arr[0] % 9e5);
 }
-
+__name(generateSecure6DigitOtp, "generateSecure6DigitOtp");
 function checkOtpSendRateLimit(ip, targetKey) {
   const now = Date.now();
-  if (otpRateMap.size > 3000) {
+  if (otpRateMap.size > 3e3) {
     for (const [k, v] of otpRateMap.entries()) if (v.resetAt <= now) otpRateMap.delete(k);
   }
   const keys = ["ip:" + ip, "tgt:" + targetKey];
   for (let i = 0; i < keys.length; i++) {
     const cur = otpRateMap.get(keys[i]);
     if (cur && cur.resetAt > now && cur.count >= 6) {
-      return { allowed: false, retryAfterSec: Math.max(15, Math.ceil((cur.resetAt - now) / 1000)) };
+      return { allowed: false, retryAfterSec: Math.max(15, Math.ceil((cur.resetAt - now) / 1e3)) };
     }
   }
   for (let j = 0; j < keys.length; j++) {
     const cur = otpRateMap.get(keys[j]);
-    if (!cur || cur.resetAt <= now) otpRateMap.set(keys[j], { count: 1, resetAt: now + 600000 });
+    if (!cur || cur.resetAt <= now) otpRateMap.set(keys[j], { count: 1, resetAt: now + 6e5 });
     else cur.count++;
   }
   return { allowed: true };
 }
-
+__name(checkOtpSendRateLimit, "checkOtpSendRateLimit");
 async function loadFirebaseServiceAccount(env) {
   const raw = await resolveEnvString(env && env.FIREBASE_SERVICE_ACCOUNT_JSON);
   if (!raw || !raw.trim()) return null;
   try {
     const obj = JSON.parse(raw);
     if (obj && obj.client_email && obj.private_key) return obj;
-  } catch (e) {}
+  } catch (e) {
+  }
   return null;
 }
-
+__name(loadFirebaseServiceAccount, "loadFirebaseServiceAccount");
 async function getOtpHmacSecret(env, sa) {
   const explicit = await resolveEnvString(env && env.OTP_HMAC_SECRET);
   if (explicit && explicit.length >= 16) return explicit;
@@ -367,7 +327,7 @@ async function getOtpHmacSecret(env, sa) {
   const k1 = await resolveEnvString(env && (env.SMS_2FACTOR_API_KEY || env.RESEND_API_KEY || env.BREVO_API_KEY));
   return "ug_otp_fallback_" + (k1 || "default_secret_key_v71");
 }
-
+__name(getOtpHmacSecret, "getOtpHmacSecret");
 async function signRs256Jwt(privateKeyPem, payloadObj) {
   const header = { alg: "RS256", typ: "JWT" };
   const signingInput = strToBase64Url(JSON.stringify(header)) + "." + strToBase64Url(JSON.stringify(payloadObj));
@@ -381,9 +341,9 @@ async function signRs256Jwt(privateKeyPem, payloadObj) {
   const sigBuf = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pk, new TextEncoder().encode(signingInput));
   return signingInput + "." + bytesToBase64Url(sigBuf);
 }
-
+__name(signRs256Jwt, "signRs256Jwt");
 async function createFirebaseCustomToken(sa, uid, extraClaims) {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(Date.now() / 1e3);
   const payload = {
     iss: sa.client_email,
     sub: sa.client_email,
@@ -395,13 +355,13 @@ async function createFirebaseCustomToken(sa, uid, extraClaims) {
   if (extraClaims && Object.keys(extraClaims).length) payload.claims = extraClaims;
   return await signRs256Jwt(sa.private_key, payload);
 }
-
+__name(createFirebaseCustomToken, "createFirebaseCustomToken");
 async function getGoogleAdminAccessToken(sa) {
   const now = Date.now();
-  if (adminAccessTokenCache.token && adminAccessTokenCache.expiresAt > now + 60000) {
+  if (adminAccessTokenCache.token && adminAccessTokenCache.expiresAt > now + 6e4) {
     return adminAccessTokenCache.token;
   }
-  const nowSec = Math.floor(now / 1000);
+  const nowSec = Math.floor(now / 1e3);
   const assertion = await signRs256Jwt(sa.private_key, {
     iss: sa.client_email,
     scope: "https://www.googleapis.com/auth/identitytoolkit",
@@ -419,16 +379,16 @@ async function getGoogleAdminAccessToken(sa) {
   if (data && data.access_token) {
     adminAccessTokenCache = {
       token: data.access_token,
-      expiresAt: now + (Number(data.expires_in || 3500) * 1000)
+      expiresAt: now + Number(data.expires_in || 3500) * 1e3
     };
     return data.access_token;
   }
   return "";
 }
-
+__name(getGoogleAdminAccessToken, "getGoogleAdminAccessToken");
 async function lookupFirebaseUserByEmailAdmin(env, sa, email) {
   try {
-    const projectId = String((env && env.FIREBASE_PROJECT_ID) || sa.project_id || DEFAULT_PROJECT_ID).trim();
+    const projectId = String(env && env.FIREBASE_PROJECT_ID || sa.project_id || DEFAULT_PROJECT_ID).trim();
     const accessTk = await getGoogleAdminAccessToken(sa);
     if (!accessTk) return null;
     const url = "https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/accounts:lookup";
@@ -440,17 +400,17 @@ async function lookupFirebaseUserByEmailAdmin(env, sa, email) {
     if (!resp.ok) return null;
     const data = await resp.json().catch(() => ({}));
     const u = Array.isArray(data && data.users) && data.users[0] ? data.users[0] : null;
-    return (u && u.localId) ? { uid: String(u.localId), email: String(u.email || email).toLowerCase() } : null;
+    return u && u.localId ? { uid: String(u.localId), email: String(u.email || email).toLowerCase() } : null;
   } catch (e) {
     return null;
   }
 }
-
+__name(lookupFirebaseUserByEmailAdmin, "lookupFirebaseUserByEmailAdmin");
 async function updateFirebaseUserPasswordAdmin(env, sa, uid, newPassword) {
   const pw = String(newPassword || "").trim();
   if (!uid || pw.length < 6) return false;
   try {
-    const projectId = String((env && env.FIREBASE_PROJECT_ID) || sa.project_id || DEFAULT_PROJECT_ID).trim();
+    const projectId = String(env && env.FIREBASE_PROJECT_ID || sa.project_id || DEFAULT_PROJECT_ID).trim();
     const accessTk = await getGoogleAdminAccessToken(sa);
     if (!accessTk) return false;
     const url = "https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/accounts:update";
@@ -464,40 +424,29 @@ async function updateFirebaseUserPasswordAdmin(env, sa, uid, newPassword) {
     return false;
   }
 }
-
+__name(updateFirebaseUserPasswordAdmin, "updateFirebaseUserPasswordAdmin");
 async function fetchPublicDirectoryDoc(env, colName, docId) {
-  const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_PROJECT_ID).trim();
+  const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
   const fbKey = await resolveEnvString(env && env.FIREBASE_API_KEY);
-  const fsUrl =
-    "https://firestore.googleapis.com/v1/projects/" +
-    encodeURIComponent(projectId) +
-    "/databases/(default)/documents/" +
-    ALLOWED_PUBLIC_PREFIX +
-    encodeURIComponent(colName) +
-    "/" +
-    encodeURIComponent(docId) +
-    (fbKey ? ("?key=" + encodeURIComponent(fbKey.trim())) : "");
+  const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + ALLOWED_PUBLIC_PREFIX + encodeURIComponent(colName) + "/" + encodeURIComponent(docId) + (fbKey ? "?key=" + encodeURIComponent(fbKey.trim()) : "");
   const resp = await fetch(fsUrl, { method: "GET", cf: { cacheTtl: 0, cacheEverything: false } });
   if (!resp.ok) return null;
   return decodeFsDoc(await resp.json());
 }
-
+__name(fetchPublicDirectoryDoc, "fetchPublicDirectoryDoc");
 async function sendIndianSmsOtp(env, phone10, otp) {
   const twoFactorKey = await resolveEnvString(env && env.SMS_2FACTOR_API_KEY);
   if (twoFactorKey) {
     const tpl = await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE);
     const hasTemplate = !!(tpl && tpl.trim());
-    const url = hasTemplate
-      ? ("https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp + "/" + encodeURIComponent(tpl.trim()))
-      : ("https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp);
+    const url = hasTemplate ? "https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp + "/" + encodeURIComponent(tpl.trim()) : "https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp;
     const r = await fetch(url, { method: "GET" });
     const j = await r.json().catch(() => ({}));
     if (r.ok && String(j.Status || "").toLowerCase() === "success") {
       return { ok: true, provider: "2Factor.in", viaVoiceFallback: !hasTemplate };
     }
-    return { ok: false, viaVoiceFallback: !hasTemplate, error: "2Factor त्रुटि: " + String(j.Details || ("HTTP " + r.status)) };
+    return { ok: false, viaVoiceFallback: !hasTemplate, error: "2Factor \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.Details || "HTTP " + r.status) };
   }
-
   const fast2smsKey = await resolveEnvString(env && env.FAST2SMS_API_KEY);
   if (fast2smsKey) {
     const r = await fetch("https://www.fast2sms.com/dev/bulkV2", {
@@ -507,9 +456,8 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.return === true) return { ok: true, provider: "Fast2SMS", viaVoiceFallback: false };
-    return { ok: false, error: "Fast2SMS त्रुटि: " + String(j.message || ("HTTP " + r.status)) };
+    return { ok: false, error: "Fast2SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status) };
   }
-
   const msg91Key = await resolveEnvString(env && env.MSG91_AUTH_KEY);
   const msg91Tpl = await resolveEnvString(env && env.MSG91_TEMPLATE_ID);
   if (msg91Key && msg91Tpl) {
@@ -517,23 +465,15 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     const r = await fetch(url, { method: "POST", headers: { authkey: msg91Key.trim(), "Content-Type": "application/json" } });
     const j = await r.json().catch(() => ({}));
     if (r.ok && String(j.type || "").toLowerCase() === "success") return { ok: true, provider: "MSG91", viaVoiceFallback: false };
-    return { ok: false, error: "MSG91 त्रुटि: " + String(j.message || ("HTTP " + r.status)) };
+    return { ok: false, error: "MSG91 \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status) };
   }
-
-  return { ok: false, smsNotConfigured: true, error: "कोई SMS API Key सेट नहीं है।" };
+  return { ok: false, smsNotConfigured: true, error: "\u0915\u094B\u0908 SMS API Key \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" };
 }
-
+__name(sendIndianSmsOtp, "sendIndianSmsOtp");
 async function sendEmailOtpMessage(env, toEmail, otp) {
-  const fromEmail = (await resolveEnvString(env && env.EMAIL_FROM)) || "Unlimited Gyan <onboarding@resend.dev>";
-  const subject = otp + " — Unlimited Gyan Login OTP";
-  const htmlBody =
-    '<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#f8fafc;border-radius:16px;border:1px solid #38bdf8;">' +
-      '<h2 style="margin:0 0 8px 0;color:#38bdf8;">Unlimited Gyan — Login OTP</h2>' +
-      '<p style="margin:0 0 16px 0;color:#cbd5e1;font-size:14px;">आपके अकाउंट में सुरक्षित लॉगिन के लिए 6-अंक का OTP नीचे दिया गया है (5 मिनट तक मान्य):</p>' +
-      '<div style="font-size:32px;font-weight:900;letter-spacing:8px;text-align:center;padding:16px;background:#020617;border:1px solid #fbbf24;border-radius:12px;color:#fde68a;">' + otp + '</div>' +
-      '<p style="margin:16px 0 0 0;color:#94a3b8;font-size:12px;">कृपया यह OTP किसी के साथ साझा न करें।</p>' +
-    '</div>';
-
+  const fromEmail = await resolveEnvString(env && env.EMAIL_FROM) || "Unlimited Gyan <onboarding@resend.dev>";
+  const subject = otp + " \u2014 Unlimited Gyan Login OTP";
+  const htmlBody = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#f8fafc;border-radius:16px;border:1px solid #38bdf8;"><h2 style="margin:0 0 8px 0;color:#38bdf8;">Unlimited Gyan \u2014 Login OTP</h2><p style="margin:0 0 16px 0;color:#cbd5e1;font-size:14px;">\u0906\u092A\u0915\u0947 \u0905\u0915\u093E\u0909\u0902\u091F \u092E\u0947\u0902 \u0938\u0941\u0930\u0915\u094D\u0937\u093F\u0924 \u0932\u0949\u0917\u093F\u0928 \u0915\u0947 \u0932\u093F\u090F 6-\u0905\u0902\u0915 \u0915\u093E OTP \u0928\u0940\u091A\u0947 \u0926\u093F\u092F\u093E \u0917\u092F\u093E \u0939\u0948 (5 \u092E\u093F\u0928\u091F \u0924\u0915 \u092E\u093E\u0928\u094D\u092F):</p><div style="font-size:32px;font-weight:900;letter-spacing:8px;text-align:center;padding:16px;background:#020617;border:1px solid #fbbf24;border-radius:12px;color:#fde68a;">' + otp + '</div><p style="margin:16px 0 0 0;color:#94a3b8;font-size:12px;">\u0915\u0943\u092A\u092F\u093E \u092F\u0939 OTP \u0915\u093F\u0938\u0940 \u0915\u0947 \u0938\u093E\u0925 \u0938\u093E\u091D\u093E \u0928 \u0915\u0930\u0947\u0902\u0964</p></div>';
   const resendKey = await resolveEnvString(env && env.RESEND_API_KEY);
   if (resendKey) {
     const r = await fetch("https://api.resend.com/emails", {
@@ -543,14 +483,11 @@ async function sendEmailOtpMessage(env, toEmail, otp) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j && j.id) return { ok: true, provider: "Resend" };
-    return { ok: false, error: "Resend Email त्रुटि: " + String((j && (j.message || j.name)) || ("HTTP " + r.status)) };
+    return { ok: false, error: "Resend Email \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j && (j.message || j.name) || "HTTP " + r.status) };
   }
-
   const brevoKey = await resolveEnvString(env && env.BREVO_API_KEY);
   if (brevoKey) {
-    const senderAddr = fromEmail.indexOf("<") !== -1
-      ? fromEmail.slice(fromEmail.indexOf("<") + 1, fromEmail.indexOf(">")).trim()
-      : fromEmail.trim();
+    const senderAddr = fromEmail.indexOf("<") !== -1 ? fromEmail.slice(fromEmail.indexOf("<") + 1, fromEmail.indexOf(">")).trim() : fromEmail.trim();
     const r = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": brevoKey.trim(), "Content-Type": "application/json" },
@@ -563,57 +500,49 @@ async function sendEmailOtpMessage(env, toEmail, otp) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok) return { ok: true, provider: "Brevo" };
-    return { ok: false, error: "Brevo Email त्रुटि: " + String((j && j.message) || ("HTTP " + r.status)) };
+    return { ok: false, error: "Brevo Email \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j && j.message || "HTTP " + r.status) };
   }
-
-  return { ok: false, emailOtpNotConfigured: true, error: "RESEND_API_KEY या BREVO_API_KEY Secret सेट नहीं है।" };
+  return { ok: false, emailOtpNotConfigured: true, error: "RESEND_API_KEY \u092F\u093E BREVO_API_KEY Secret \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" };
 }
-
+__name(sendEmailOtpMessage, "sendEmailOtpMessage");
 async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
-  const rawPhone = String((reqBody && reqBody.phone) || "").replace(/\D+/g, "");
+  const rawPhone = String(reqBody && reqBody.phone || "").replace(/\D+/g, "");
   const phone10 = rawPhone.length === 12 && rawPhone.startsWith("91") ? rawPhone.slice(2) : rawPhone;
   if (!/^[6-9]\d{9}$/.test(phone10)) {
-    return jsonResp({ ok: false, error: "कृपया सही 10-अंक का भारतीय Mobile Number दर्ज करें।" }, 400, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0915\u0943\u092A\u092F\u093E \u0938\u0939\u0940 10-\u0905\u0902\u0915 \u0915\u093E \u092D\u093E\u0930\u0924\u0940\u092F Mobile Number \u0926\u0930\u094D\u091C \u0915\u0930\u0947\u0902\u0964" }, 400, corsHeaders);
   }
   const rl = checkOtpSendRateLimit(clientIp, "ph_" + phone10);
   if (!rl.allowed) {
-    return jsonResp({ ok: false, error: "बहुत अधिक OTP अनुरोध — कृपया " + rl.retryAfterSec + " सेकंड बाद प्रयास करें।" }, 429, corsHeaders);
+    return jsonResp({ ok: false, error: "\u092C\u0939\u0941\u0924 \u0905\u0927\u093F\u0915 OTP \u0905\u0928\u0941\u0930\u094B\u0927 \u2014 \u0915\u0943\u092A\u092F\u093E " + rl.retryAfterSec + " \u0938\u0947\u0915\u0902\u0921 \u092C\u093E\u0926 \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" }, 429, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
   if (!sa) {
-    return jsonResp({ ok: false, smsNotConfigured: true, error: "FIREBASE_SERVICE_ACCOUNT_JSON Secret सेट नहीं है।" }, 503, corsHeaders);
+    return jsonResp({ ok: false, smsNotConfigured: true, error: "FIREBASE_SERVICE_ACCOUNT_JSON Secret \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" }, 503, corsHeaders);
   }
   const dirDoc = await fetchPublicDirectoryDoc(env, PHONE_DIR_COL, phone10).catch(() => null);
   if (!dirDoc || !dirDoc.uid) {
-    return jsonResp({ ok: false, error: "यह Mobile Number (" + phone10 + ") किसी प्रोफ़ाइल से लिंक नहीं है — कृपया पहले 'Create & Link Profile' से प्रोफ़ाइल बनाएँ।" }, 404, corsHeaders);
+    return jsonResp({ ok: false, error: "\u092F\u0939 Mobile Number (" + phone10 + ") \u0915\u093F\u0938\u0940 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u0938\u0947 \u0932\u093F\u0902\u0915 \u0928\u0939\u0940\u0902 \u0939\u0948 \u2014 \u0915\u0943\u092A\u092F\u093E \u092A\u0939\u0932\u0947 'Create & Link Profile' \u0938\u0947 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u092C\u0928\u093E\u090F\u0901\u0964" }, 404, corsHeaders);
   }
-
   const otp = generateSecure6DigitOtp();
   const linkedEmail = String(dirDoc.email || "").trim().toLowerCase();
-
   const [smsRes, mailRes] = await Promise.all([
     sendIndianSmsOtp(env, phone10, otp).catch((e) => ({ ok: false, error: String(e) })),
-    linkedEmail && linkedEmail.includes("@")
-      ? sendEmailOtpMessage(env, linkedEmail, otp).catch((e) => ({ ok: false, error: String(e) }))
-      : Promise.resolve({ ok: false })
+    linkedEmail && linkedEmail.includes("@") ? sendEmailOtpMessage(env, linkedEmail, otp).catch((e) => ({ ok: false, error: String(e) })) : Promise.resolve({ ok: false })
   ]);
-
   if (!smsRes.ok && !mailRes.ok) {
     return jsonResp(
-      { ok: false, smsNotConfigured: !!smsRes.smsNotConfigured, error: smsRes.error || mailRes.error || "OTP नहीं भेजा जा सका।" },
+      { ok: false, smsNotConfigured: !!smsRes.smsNotConfigured, error: smsRes.error || mailRes.error || "OTP \u0928\u0939\u0940\u0902 \u092D\u0947\u091C\u093E \u091C\u093E \u0938\u0915\u093E\u0964" },
       smsRes.smsNotConfigured ? 503 : 502,
       corsHeaders
     );
   }
-
-  const exp = Date.now() + 5 * 60 * 1000;
+  const exp = Date.now() + 5 * 60 * 1e3;
   const nonceBytes = new Uint8Array(8);
   crypto.getRandomValues(nonceBytes);
   const nonce = bytesToBase64Url(nonceBytes);
   const hmacSecret = await getOtpHmacSecret(env, sa);
   const metaB64 = strToBase64Url(JSON.stringify({ k: "mob", t: phone10, exp, n: nonce }));
   const sig = await computeHmacSha256B64Url(hmacSecret, "mob|" + phone10 + "|" + otp + "|" + exp + "|" + nonce);
-
   return jsonResp(
     {
       ok: true,
@@ -630,48 +559,44 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
     { "Cache-Control": "no-store" }
   );
 }
-
+__name(handleAuthSendOtp, "handleAuthSendOtp");
 async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
-  const rawPhone = String((reqBody && reqBody.phone) || "").replace(/\D+/g, "");
+  const rawPhone = String(reqBody && reqBody.phone || "").replace(/\D+/g, "");
   const phone10 = rawPhone.length === 12 && rawPhone.startsWith("91") ? rawPhone.slice(2) : rawPhone;
-  const otp = String((reqBody && reqBody.otp) || "").replace(/\D+/g, "");
-  const challengeToken = String((reqBody && reqBody.challengeToken) || "").trim();
-  const newPassword = String((reqBody && reqBody.newPassword) || "").trim();
-
+  const otp = String(reqBody && reqBody.otp || "").replace(/\D+/g, "");
+  const challengeToken = String(reqBody && reqBody.challengeToken || "").trim();
+  const newPassword = String(reqBody && reqBody.newPassword || "").trim();
   if (!/^[6-9]\d{9}$/.test(phone10) || otp.length !== 6 || challengeToken.indexOf(".") === -1) {
-    return jsonResp({ ok: false, error: "अमान्य Mobile Number या 6-Digit OTP।" }, 400, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F Mobile Number \u092F\u093E 6-Digit OTP\u0964" }, 400, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
-  if (!sa) return jsonResp({ ok: false, error: "Firebase Service Account कॉन्फ़िगर नहीं है।" }, 503, corsHeaders);
-
+  if (!sa) return jsonResp({ ok: false, error: "Firebase Service Account \u0915\u0949\u0928\u094D\u092B\u093C\u093F\u0917\u0930 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" }, 503, corsHeaders);
   const parts = challengeToken.split(".");
   let meta;
-  try { meta = decodeJwtJson(parts[0]); }
-  catch (e) { return jsonResp({ ok: false, error: "अमान्य OTP टोकन — नया OTP मँगवाएँ।" }, 400, corsHeaders); }
-
+  try {
+    meta = decodeJwtJson(parts[0]);
+  } catch (e) {
+    return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F OTP \u091F\u094B\u0915\u0928 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
+  }
   if (!meta || meta.k !== "mob" || meta.t !== phone10 || Date.now() > Number(meta.exp || 0)) {
-    return jsonResp({ ok: false, error: "OTP की समय-सीमा (5 मिनट) समाप्त हो गई — नया OTP मँगवाएँ।" }, 400, corsHeaders);
+    return jsonResp({ ok: false, error: "OTP \u0915\u0940 \u0938\u092E\u092F-\u0938\u0940\u092E\u093E (5 \u092E\u093F\u0928\u091F) \u0938\u092E\u093E\u092A\u094D\u0924 \u0939\u094B \u0917\u0908 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
   const hmacSecret = await getOtpHmacSecret(env, sa);
   const expectedSig = await computeHmacSha256B64Url(hmacSecret, "mob|" + phone10 + "|" + otp + "|" + meta.exp + "|" + meta.n);
   if (!timingSafeEqualStr(expectedSig, parts[1])) {
-    return jsonResp({ ok: false, error: "गलत 6-Digit OTP — कृपया OTP दोबारा जाँचें।" }, 401, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0917\u0932\u0924 6-Digit OTP \u2014 \u0915\u0943\u092A\u092F\u093E OTP \u0926\u094B\u092C\u093E\u0930\u093E \u091C\u093E\u0901\u091A\u0947\u0902\u0964" }, 401, corsHeaders);
   }
-
   const dirDoc = await fetchPublicDirectoryDoc(env, PHONE_DIR_COL, phone10).catch(() => null);
   if (!dirDoc || !dirDoc.uid) {
-    return jsonResp({ ok: false, error: "यह Mobile Number किसी प्रोफ़ाइल से लिंक नहीं मिला।" }, 404, corsHeaders);
+    return jsonResp({ ok: false, error: "\u092F\u0939 Mobile Number \u0915\u093F\u0938\u0940 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u0938\u0947 \u0932\u093F\u0902\u0915 \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u093E\u0964" }, 404, corsHeaders);
   }
-
   let passwordUpdated = false;
   if (newPassword.length >= 6) {
     passwordUpdated = await updateFirebaseUserPasswordAdmin(env, sa, String(dirDoc.uid), newPassword);
   }
-
   const claims = { phone: phone10 };
   if (dirDoc.email) claims.email = String(dirDoc.email).toLowerCase();
   const customToken = await createFirebaseCustomToken(sa, String(dirDoc.uid), claims);
-
   return jsonResp(
     { ok: true, uid: String(dirDoc.uid), email: String(dirDoc.email || ""), passwordUpdated, customToken },
     200,
@@ -679,21 +604,20 @@ async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
     { "Cache-Control": "no-store" }
   );
 }
-
+__name(handleAuthVerifyOtp, "handleAuthVerifyOtp");
 async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
-  const email = String((reqBody && reqBody.email) || "").trim().toLowerCase();
+  const email = String(reqBody && reqBody.email || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    return jsonResp({ ok: false, error: "कृपया सही Email ID दर्ज करें।" }, 400, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0915\u0943\u092A\u092F\u093E \u0938\u0939\u0940 Email ID \u0926\u0930\u094D\u091C \u0915\u0930\u0947\u0902\u0964" }, 400, corsHeaders);
   }
   const rl = checkOtpSendRateLimit(clientIp, "em_" + email);
   if (!rl.allowed) {
-    return jsonResp({ ok: false, error: "बहुत अधिक OTP अनुरोध — कृपया " + rl.retryAfterSec + " सेकंड बाद प्रयास करें।" }, 429, corsHeaders);
+    return jsonResp({ ok: false, error: "\u092C\u0939\u0941\u0924 \u0905\u0927\u093F\u0915 OTP \u0905\u0928\u0941\u0930\u094B\u0927 \u2014 \u0915\u0943\u092A\u092F\u093E " + rl.retryAfterSec + " \u0938\u0947\u0915\u0902\u0921 \u092C\u093E\u0926 \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" }, 429, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
   if (!sa) {
-    return jsonResp({ ok: false, emailOtpNotConfigured: true, error: "FIREBASE_SERVICE_ACCOUNT_JSON Secret सेट नहीं है।" }, 503, corsHeaders);
+    return jsonResp({ ok: false, emailOtpNotConfigured: true, error: "FIREBASE_SERVICE_ACCOUNT_JSON Secret \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" }, 503, corsHeaders);
   }
-
   const otp = generateSecure6DigitOtp();
   const mailRes = await sendEmailOtpMessage(env, email, otp);
   if (!mailRes.ok) {
@@ -703,15 +627,13 @@ async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
       corsHeaders
     );
   }
-
-  const exp = Date.now() + 5 * 60 * 1000;
+  const exp = Date.now() + 5 * 60 * 1e3;
   const nonceBytes = new Uint8Array(8);
   crypto.getRandomValues(nonceBytes);
   const nonce = bytesToBase64Url(nonceBytes);
   const hmacSecret = await getOtpHmacSecret(env, sa);
   const metaB64 = strToBase64Url(JSON.stringify({ k: "em", t: email, exp, n: nonce }));
   const sig = await computeHmacSha256B64Url(hmacSecret, "em|" + email + "|" + otp + "|" + exp + "|" + nonce);
-
   return jsonResp(
     { ok: true, provider: mailRes.provider, expiresInSec: 300, challengeToken: metaB64 + "." + sig },
     200,
@@ -719,33 +641,32 @@ async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
     { "Cache-Control": "no-store" }
   );
 }
-
+__name(handleAuthSendEmailOtp, "handleAuthSendEmailOtp");
 async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
-  const email = String((reqBody && reqBody.email) || "").trim().toLowerCase();
-  const otp = String((reqBody && reqBody.otp) || "").replace(/\D+/g, "");
-  const challengeToken = String((reqBody && reqBody.challengeToken) || "").trim();
-  const newPassword = String((reqBody && reqBody.newPassword) || "").trim();
-
+  const email = String(reqBody && reqBody.email || "").trim().toLowerCase();
+  const otp = String(reqBody && reqBody.otp || "").replace(/\D+/g, "");
+  const challengeToken = String(reqBody && reqBody.challengeToken || "").trim();
+  const newPassword = String(reqBody && reqBody.newPassword || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || otp.length !== 6 || challengeToken.indexOf(".") === -1) {
-    return jsonResp({ ok: false, error: "अमान्य Email ID या 6-Digit OTP।" }, 400, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F Email ID \u092F\u093E 6-Digit OTP\u0964" }, 400, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
-  if (!sa) return jsonResp({ ok: false, error: "Firebase Service Account कॉन्फ़िगर नहीं है।" }, 503, corsHeaders);
-
+  if (!sa) return jsonResp({ ok: false, error: "Firebase Service Account \u0915\u0949\u0928\u094D\u092B\u093C\u093F\u0917\u0930 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" }, 503, corsHeaders);
   const parts = challengeToken.split(".");
   let meta;
-  try { meta = decodeJwtJson(parts[0]); }
-  catch (e) { return jsonResp({ ok: false, error: "अमान्य OTP टोकन — नया OTP मँगवाएँ।" }, 400, corsHeaders); }
-
+  try {
+    meta = decodeJwtJson(parts[0]);
+  } catch (e) {
+    return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F OTP \u091F\u094B\u0915\u0928 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
+  }
   if (!meta || meta.k !== "em" || meta.t !== email || Date.now() > Number(meta.exp || 0)) {
-    return jsonResp({ ok: false, error: "OTP की समय-सीमा (5 मिनट) समाप्त हो गई — नया OTP मँगवाएँ।" }, 400, corsHeaders);
+    return jsonResp({ ok: false, error: "OTP \u0915\u0940 \u0938\u092E\u092F-\u0938\u0940\u092E\u093E (5 \u092E\u093F\u0928\u091F) \u0938\u092E\u093E\u092A\u094D\u0924 \u0939\u094B \u0917\u0908 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
   const hmacSecret = await getOtpHmacSecret(env, sa);
   const expectedSig = await computeHmacSha256B64Url(hmacSecret, "em|" + email + "|" + otp + "|" + meta.exp + "|" + meta.n);
   if (!timingSafeEqualStr(expectedSig, parts[1])) {
-    return jsonResp({ ok: false, error: "गलत 6-Digit OTP — कृपया अपना ईमेल दोबारा जाँचें।" }, 401, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0917\u0932\u0924 6-Digit OTP \u2014 \u0915\u0943\u092A\u092F\u093E \u0905\u092A\u0928\u093E \u0908\u092E\u0947\u0932 \u0926\u094B\u092C\u093E\u0930\u093E \u091C\u093E\u0901\u091A\u0947\u0902\u0964" }, 401, corsHeaders);
   }
-
   let uid = "";
   const dirDoc = await fetchPublicDirectoryDoc(env, EMAIL_DIR_COL, emailToDocKey(email)).catch(() => null);
   if (dirDoc && dirDoc.uid) {
@@ -754,16 +675,13 @@ async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
     const adminUser = await lookupFirebaseUserByEmailAdmin(env, sa, email);
     if (adminUser && adminUser.uid) uid = adminUser.uid;
   }
-
   if (!uid) {
-    return jsonResp({ ok: false, error: "इस Email ID (" + email + ") से कोई Student Profile नहीं मिली — कृपया पहले 'Create & Link Profile' बनाएँ।" }, 404, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0907\u0938 Email ID (" + email + ") \u0938\u0947 \u0915\u094B\u0908 Student Profile \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940 \u2014 \u0915\u0943\u092A\u092F\u093E \u092A\u0939\u0932\u0947 'Create & Link Profile' \u092C\u0928\u093E\u090F\u0901\u0964" }, 404, corsHeaders);
   }
-
   let passwordUpdated = false;
   if (newPassword.length >= 6) {
     passwordUpdated = await updateFirebaseUserPasswordAdmin(env, sa, uid, newPassword);
   }
-
   const customToken = await createFirebaseCustomToken(sa, uid, { email });
   return jsonResp(
     { ok: true, uid, email, passwordUpdated, customToken },
@@ -772,10 +690,7 @@ async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
     { "Cache-Control": "no-store" }
   );
 }
-
-// ============================================================================
-// 3. FIRESTORE REST DECODER + ATOMIC SHIELD VERIFIER (STUDENT LITE + FULL)
-// ============================================================================
+__name(handleAuthVerifyEmailOtp, "handleAuthVerifyEmailOtp");
 function decodeFsVal(v) {
   if (!v || typeof v !== "object") return null;
   if ("stringValue" in v) return v.stringValue;
@@ -784,36 +699,31 @@ function decodeFsVal(v) {
   if ("booleanValue" in v) return Boolean(v.booleanValue);
   if ("nullValue" in v) return null;
   if ("timestampValue" in v) return v.timestampValue;
-  if ("arrayValue" in v) return (v.arrayValue && Array.isArray(v.arrayValue.values)) ? v.arrayValue.values.map(decodeFsVal) : [];
+  if ("arrayValue" in v) return v.arrayValue && Array.isArray(v.arrayValue.values) ? v.arrayValue.values.map(decodeFsVal) : [];
   if ("mapValue" in v) {
-    const f = (v.mapValue && v.mapValue.fields) ? v.mapValue.fields : {};
+    const f = v.mapValue && v.mapValue.fields ? v.mapValue.fields : {};
     const out = {};
-    Object.keys(f).forEach((k) => { out[k] = decodeFsVal(f[k]); });
+    Object.keys(f).forEach((k) => {
+      out[k] = decodeFsVal(f[k]);
+    });
     return out;
   }
   return null;
 }
-
+__name(decodeFsVal, "decodeFsVal");
 function decodeFsDoc(json) {
   if (!json || !json.fields) return null;
   const out = {};
-  Object.keys(json.fields).forEach((k) => { out[k] = decodeFsVal(json.fields[k]); });
+  Object.keys(json.fields).forEach((k) => {
+    out[k] = decodeFsVal(json.fields[k]);
+  });
   return out;
 }
-
+__name(decodeFsDoc, "decodeFsDoc");
 async function fetchBundleDocDirectNoCache(env, docId, optionalQueryKey) {
-  const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_PROJECT_ID).trim();
-  const fbKey = String(optionalQueryKey || (await resolveEnvString(env && env.FIREBASE_API_KEY)) || "").trim();
-  const fsUrl =
-    "https://firestore.googleapis.com/v1/projects/" +
-    encodeURIComponent(projectId) +
-    "/databases/(default)/documents/" +
-    ALLOWED_PUBLIC_PREFIX +
-    BUNDLE_COL +
-    "/" +
-    encodeURIComponent(docId) +
-    (fbKey ? ("?key=" + encodeURIComponent(fbKey)) : "");
-
+  const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
+  const fbKey = String(optionalQueryKey || await resolveEnvString(env && env.FIREBASE_API_KEY) || "").trim();
+  const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + ALLOWED_PUBLIC_PREFIX + BUNDLE_COL + "/" + encodeURIComponent(docId) + (fbKey ? "?key=" + encodeURIComponent(fbKey) : "");
   const resp = await fetch(fsUrl, {
     method: "GET",
     headers: { "Cache-Control": "no-cache" },
@@ -822,12 +732,15 @@ async function fetchBundleDocDirectNoCache(env, docId, optionalQueryKey) {
   if (resp.status === 404) return { ok: false, status: 404, data: null };
   if (!resp.ok) {
     let errTxt = "";
-    try { errTxt = (await resp.text()).slice(0, 220); } catch (e) {}
-    return { ok: false, status: resp.status, data: null, error: errTxt || ("HTTP " + resp.status) };
+    try {
+      errTxt = (await resp.text()).slice(0, 220);
+    } catch (e) {
+    }
+    return { ok: false, status: resp.status, data: null, error: errTxt || "HTTP " + resp.status };
   }
   return { ok: true, status: 200, data: decodeFsDoc(await resp.json()) };
 }
-
+__name(fetchBundleDocDirectNoCache, "fetchBundleDocDirectNoCache");
 async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
   const t0 = Date.now();
   const tier = String(requestedTier || "full").toLowerCase() === "student" ? "student" : "full";
@@ -836,159 +749,198 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
     let manRes = await fetchBundleDocDirectNoCache(env, targetDocId, optionalQueryKey);
     let activeTier = tier;
     let fallbackToFull = false;
-
     if (tier === "student" && (!manRes.ok || !manRes.data)) {
       manRes = await fetchBundleDocDirectNoCache(env, FULL_SHIELD_DOC_ID, optionalQueryKey);
       activeTier = "full";
       fallbackToFull = true;
     }
-
     if (!manRes.ok || !manRes.data) {
       return {
-        ok: false, step: "manifest_fetch", tier: activeTier, workerVersion: WORKER_VERSION,
-        shieldVersion: 0, error: targetDocId + " Firestore में नहीं मिला", elapsedMs: Date.now() - t0
+        ok: false,
+        step: "manifest_fetch",
+        tier: activeTier,
+        workerVersion: WORKER_VERSION,
+        shieldVersion: 0,
+        error: targetDocId + " Firestore \u092E\u0947\u0902 \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u093E",
+        elapsedMs: Date.now() - t0
       };
     }
-
     const man = manRes.data;
     const shieldVersion = Number(man.shieldVersion || 0);
     const isChunked = Boolean(man.isChunked);
     const chunkPrefix = String(man.chunkPrefix || (activeTier === "student" ? "shield_stu_chunk_" : "shield_chunk_"));
     const chunkCount = Number(man.chunkCount || 0);
     const totalFeaturesCount = Number(man.totalFeaturesCount || 0);
-
     let cssText = "", jsCode = "", chunkVersions = [], chunkSizes = [];
-
     if (isChunked && chunkCount > 0) {
       const chunkJobs = [];
       for (let i = 0; i < chunkCount; i++) chunkJobs.push(fetchBundleDocDirectNoCache(env, chunkPrefix + i, optionalQueryKey));
       const chunkResults = await Promise.all(chunkJobs);
-
       const parts = [];
       for (let i = 0; i < chunkResults.length; i++) {
         const cr = chunkResults[i];
         if (!cr.ok || !cr.data || typeof cr.data.data !== "string") {
           return {
-            ok: false, step: "missing_chunk", tier: activeTier, workerVersion: WORKER_VERSION,
-            shieldVersion, isChunked, chunkPrefix, chunkCount, missingChunkIndex: i,
-            error: "Shield Chunk '" + chunkPrefix + i + "' गायब है", elapsedMs: Date.now() - t0
+            ok: false,
+            step: "missing_chunk",
+            tier: activeTier,
+            workerVersion: WORKER_VERSION,
+            shieldVersion,
+            isChunked,
+            chunkPrefix,
+            chunkCount,
+            missingChunkIndex: i,
+            error: "Shield Chunk '" + chunkPrefix + i + "' \u0917\u093E\u092F\u092C \u0939\u0948",
+            elapsedMs: Date.now() - t0
           };
         }
         chunkVersions.push(Number(cr.data.shieldVersion || cr.data.version || 0));
         chunkSizes.push(cr.data.data.length);
         parts.push(cr.data.data);
       }
-
       if (chunkVersions.some((v) => v > 0 && v !== shieldVersion)) {
         return {
-          ok: false, step: "chunk_version_mismatch", tier: activeTier, workerVersion: WORKER_VERSION,
-          shieldVersion, isChunked, chunkPrefix, chunkCount, chunkVersions, chunkSizes, totalFeaturesCount,
-          error: "अधूरा Sync मिला! Manifest v" + shieldVersion + " vs Chunks [" + chunkVersions.join(", ") + "] — Cloud Uploader से 'Shield Auto-Sync करें' दबाएँ।",
+          ok: false,
+          step: "chunk_version_mismatch",
+          tier: activeTier,
+          workerVersion: WORKER_VERSION,
+          shieldVersion,
+          isChunked,
+          chunkPrefix,
+          chunkCount,
+          chunkVersions,
+          chunkSizes,
+          totalFeaturesCount,
+          error: "\u0905\u0927\u0942\u0930\u093E Sync \u092E\u093F\u0932\u093E! Manifest v" + shieldVersion + " vs Chunks [" + chunkVersions.join(", ") + "] \u2014 Cloud Uploader \u0938\u0947 'Shield Auto-Sync \u0915\u0930\u0947\u0902' \u0926\u092C\u093E\u090F\u0901\u0964",
           elapsedMs: Date.now() - t0
         };
       }
-
       let parsedObj = null;
-      try { parsedObj = JSON.parse(parts.join("")); }
-      catch (parseErr) {
+      try {
+        parsedObj = JSON.parse(parts.join(""));
+      } catch (parseErr) {
         return {
-          ok: false, step: "json_parse_error", tier: activeTier, workerVersion: WORKER_VERSION,
-          shieldVersion, isChunked, chunkPrefix, chunkCount, chunkVersions, chunkSizes, totalFeaturesCount,
-          error: "Shield JSON Parse त्रुटि", elapsedMs: Date.now() - t0
+          ok: false,
+          step: "json_parse_error",
+          tier: activeTier,
+          workerVersion: WORKER_VERSION,
+          shieldVersion,
+          isChunked,
+          chunkPrefix,
+          chunkCount,
+          chunkVersions,
+          chunkSizes,
+          totalFeaturesCount,
+          error: "Shield JSON Parse \u0924\u094D\u0930\u0941\u091F\u093F",
+          elapsedMs: Date.now() - t0
         };
       }
-      cssText = String((parsedObj && parsedObj.cssText) || "");
-      jsCode = String((parsedObj && parsedObj.jsCode) || "");
+      cssText = String(parsedObj && parsedObj.cssText || "");
+      jsCode = String(parsedObj && parsedObj.jsCode || "");
     } else {
       cssText = String(man.cssText || "");
       jsCode = String(man.jsCode || "");
     }
-
     if (!jsCode || jsCode.trim().length < 200) {
       return {
-        ok: false, step: "empty_js", tier: activeTier, workerVersion: WORKER_VERSION,
-        shieldVersion, error: "Shield jsCode खाली मिला।", elapsedMs: Date.now() - t0
+        ok: false,
+        step: "empty_js",
+        tier: activeTier,
+        workerVersion: WORKER_VERSION,
+        shieldVersion,
+        error: "Shield jsCode \u0916\u093E\u0932\u0940 \u092E\u093F\u0932\u093E\u0964",
+        elapsedMs: Date.now() - t0
       };
     }
-
     return {
-      ok: true, tier: activeTier, fallbackToFull, workerVersion: WORKER_VERSION,
-      shieldVersion, isChunked, chunkPrefix, chunkCount, chunkVersions, chunkSizes,
-      totalFeaturesCount, cssBytes: cssText.length, jsBytes: jsCode.length,
-      cssText, jsCode, elapsedMs: Date.now() - t0, error: null,
-      verdict: activeTier === "student"
-        ? ("STUDENT LITE 100% HEALTHY (v" + shieldVersion + ")")
-        : ("SHIELD 100% HEALTHY (v" + shieldVersion + ")")
+      ok: true,
+      tier: activeTier,
+      fallbackToFull,
+      workerVersion: WORKER_VERSION,
+      shieldVersion,
+      isChunked,
+      chunkPrefix,
+      chunkCount,
+      chunkVersions,
+      chunkSizes,
+      totalFeaturesCount,
+      cssBytes: cssText.length,
+      jsBytes: jsCode.length,
+      cssText,
+      jsCode,
+      elapsedMs: Date.now() - t0,
+      error: null,
+      verdict: activeTier === "student" ? "STUDENT LITE 100% HEALTHY (v" + shieldVersion + ")" : "SHIELD 100% HEALTHY (v" + shieldVersion + ")"
     };
   } catch (err) {
     return {
-      ok: false, tier, step: "runtime_exception", workerVersion: WORKER_VERSION,
-      error: String(err && err.message ? err.message : err), elapsedMs: Date.now() - t0
+      ok: false,
+      tier,
+      step: "runtime_exception",
+      workerVersion: WORKER_VERSION,
+      error: String(err && err.message ? err.message : err),
+      elapsedMs: Date.now() - t0
     };
   }
 }
-
-// ============================================================================
-// 4. ROLE-AWARE HTML AUTO-RESCUE + EDGE ASSET CACHE + 0ms PRECONNECT
-// ============================================================================
+__name(loadVerifiedShieldBundle, "loadVerifiedShieldBundle");
 function buildHtmlAutoRescueSnippet() {
   return [
     '<script id="ug-worker-shield-rescue">',
-    '(function(){',
+    "(function(){",
     '  "use strict";',
-    '  if (window.__UG_WORKER_RESCUE_ARMED__) return;',
-    '  window.__UG_WORKER_RESCUE_ARMED__ = true;',
-    '  function detectRescueTier() {',
-    '    try {',
-    '      var sp = new URLSearchParams(window.location.search);',
+    "  if (window.__UG_WORKER_RESCUE_ARMED__) return;",
+    "  window.__UG_WORKER_RESCUE_ARMED__ = true;",
+    "  function detectRescueTier() {",
+    "    try {",
+    "      var sp = new URLSearchParams(window.location.search);",
     '      if (sp.get("tier") === "full") return "full";',
     '      if (sp.get("tier") === "student") return "student";',
     '      var role = String(localStorage.getItem("ug_user_role_cache_v1") || "").toLowerCase();',
     '      if (role === "master" || role === "admin") return "full";',
     '      var mEmail = String(window.__UG_MAIN_MASTER_EMAIL__ || "unlimitegyantest2.0@gmail.com").toLowerCase();',
-    '      for (var i = 0; i < localStorage.length; i++) {',
+    "      for (var i = 0; i < localStorage.length; i++) {",
     '        var k = localStorage.key(i) || "";',
     '        if (k.indexOf("firebase:authUser:") === 0 || k.indexOf("ug_device_autologin_v1_") === 0) {',
     '          var v = String(localStorage.getItem(k) || "").toLowerCase();',
     '          if (mEmail && v.indexOf(mEmail) !== -1) return "full";',
-    '        }',
-    '      }',
-    '    } catch (e) {}',
+    "        }",
+    "      }",
+    "    } catch (e) {}",
     '    return "student";',
-    '  }',
-    '  async function attemptAtomicShieldRescue() {',
+    "  }",
+    "  async function attemptAtomicShieldRescue() {",
     '    if (window.__UG_CLOUD_SHIELD_EXECUTED__ && document.getElementById("ug-permanent-main-lock-shield")) return;',
-    '    try {',
-    '      var tier = detectRescueTier();',
+    "    try {",
+    "      var tier = detectRescueTier();",
     '      var resp = await fetch("/shield-bundle?tier=" + tier + "&t=" + Date.now(), { cache: "no-store" });',
-    '      if (!resp.ok) return;',
-    '      var data = await resp.json();',
-    '      if (!data || !data.ok || !data.jsCode) return;',
+    "      if (!resp.ok) return;",
+    "      var data = await resp.json();",
+    "      if (!data || !data.ok || !data.jsCode) return;",
     '      if (window.__UG_CLOUD_SHIELD_EXECUTED__ && document.getElementById("ug-permanent-main-lock-shield")) return;',
-    '      try { new Function(data.jsCode); } catch (synErr) { return; }',
+    "      try { new Function(data.jsCode); } catch (synErr) { return; }",
     '      if (data.cssText && !document.getElementById("ug-permanent-main-lock-css")) {',
     '        var stEl = document.createElement("style"); stEl.id = "ug-permanent-main-lock-css"; stEl.textContent = data.cssText;',
-    '        (document.head || document.documentElement).appendChild(stEl);',
-    '      }',
+    "        (document.head || document.documentElement).appendChild(stEl);",
+    "      }",
     '      if (!document.getElementById("ug-permanent-main-lock-shield")) {',
     '        var scEl = document.createElement("script"); scEl.id = "ug-permanent-main-lock-shield";',
     '        scEl.textContent = data.jsCode + "\\n//# sourceURL=ug_atomic_rescue_" + tier + "_v" + (data.shieldVersion || 1) + ".js";',
-    '        (document.head || document.documentElement).appendChild(scEl);',
-    '      }',
-    '      window.__UG_CLOUD_SHIELD_MOUNTED__ = true; window.__UG_CLOUD_SHIELD_VERSION__ = data.shieldVersion || 1; window.__UG_SHIELD_TIER__ = data.tier || tier;',
-    '    } catch (e) {}',
-    '  }',
-    '  setTimeout(attemptAtomicShieldRescue, 2200);',
-    '  setTimeout(attemptAtomicShieldRescue, 4800);',
-    '})();',
-    '</' + 'script>'
+    "        (document.head || document.documentElement).appendChild(scEl);",
+    "      }",
+    "      window.__UG_CLOUD_SHIELD_MOUNTED__ = true; window.__UG_CLOUD_SHIELD_VERSION__ = data.shieldVersion || 1; window.__UG_SHIELD_TIER__ = data.tier || tier;",
+    "    } catch (e) {}",
+    "  }",
+    "  setTimeout(attemptAtomicShieldRescue, 2200);",
+    "  setTimeout(attemptAtomicShieldRescue, 4800);",
+    "})();",
+    "<\/script>"
   ].join("\n");
 }
-
+__name(buildHtmlAutoRescueSnippet, "buildHtmlAutoRescueSnippet");
 async function serveAssetsWithShieldRescue(request, env, url) {
   const assetResp = await env.ASSETS.fetch(request);
   const ct = String(assetResp.headers.get("Content-Type") || "").toLowerCase();
-
   if (!ct.includes("text/html")) {
     if (assetResp.ok && /(?:javascript|css|image\/|font\/|woff2|svg)/i.test(ct)) {
       const staticHdrs = new Headers(assetResp.headers);
@@ -999,41 +951,24 @@ async function serveAssetsWithShieldRescue(request, env, url) {
     }
     return assetResp;
   }
-
   const html = await assetResp.text();
   const isFresh = url.searchParams.has("fresh") || url.searchParams.has("nocache");
   let outHtml = html;
-
-  if (outHtml.indexOf('rel="preconnect" href="https://firestore.googleapis.com"') === -1 && /<head[^>]*>/i.test(outHtml)) {
-    const preconnectHtml =
-      '\n<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>' +
-      '\n<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>' +
-      '\n<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>';
-    outHtml = outHtml.replace(/<head([^>]*)>/i, "<head$1>" + preconnectHtml);
-  }
-
   if (html.indexOf('id="ug-worker-shield-rescue"') === -1) {
     const snippet = buildHtmlAutoRescueSnippet();
     if (/<\/body>/i.test(outHtml)) outHtml = outHtml.replace(/<\/body>/i, snippet + "\n</body>");
     else outHtml = outHtml + "\n" + snippet;
   }
-
   const nextHeaders = new Headers(assetResp.headers);
   nextHeaders.set(
     "Cache-Control",
     isFresh ? "no-store, max-age=0" : "public, max-age=60, s-maxage=120, stale-while-revalidate=300"
   );
-  nextHeaders.set(
-    "Link",
-    "<https://firestore.googleapis.com>; rel=preconnect; crossorigin, <https://identitytoolkit.googleapis.com>; rel=preconnect; crossorigin"
-  );
+  nextHeaders.delete("Link");
   nextHeaders.set("X-UG-Worker-Version", WORKER_VERSION);
   return new Response(outHtml, { status: assetResp.status, headers: nextHeaders });
 }
-
-// ============================================================================
-// 5. SUB-1S MODEL RANKER + 403-QUARANTINE SMART 20-KEY ORDER
-// ============================================================================
+__name(serveAssetsWithShieldRescue, "serveAssetsWithShieldRescue");
 function baseSpeedScore(id) {
   const s = String(id || "").toLowerCase();
   if (s === "gemini-3.5-flash-lite") return 100;
@@ -1043,19 +978,18 @@ function baseSpeedScore(id) {
   if (s === "gemini-4-hydrogen") return 76;
   return 0;
 }
-
+__name(baseSpeedScore, "baseSpeedScore");
 function recordModelSpeed(modelId, ms) {
   if (!modelId || !isFinite(ms) || ms <= 0) return;
   const prev = modelSpeedMap.get(modelId);
   modelSpeedMap.set(modelId, prev ? Math.round(prev * 0.65 + ms * 0.35) : Math.round(ms));
 }
-
+__name(recordModelSpeed, "recordModelSpeed");
 function buildFastestModelsOrder(requestedModel, preferSub1sOnly) {
   const now = Date.now();
   const sourceList = preferSub1sOnly ? SUB_1S_FAST_MODELS : ALL_2026_FAST_MODELS;
   const avail = sourceList.filter((m) => !(disabledModelMap.get(m) > now));
   const pool = avail.length ? avail.slice() : sourceList.slice();
-
   pool.sort((a, b) => {
     const aCool = (modelCooldownMap.get(a) || 0) > now ? 1 : 0;
     const bCool = (modelCooldownMap.get(b) || 0) > now ? 1 : 0;
@@ -1065,33 +999,32 @@ function buildFastestModelsOrder(requestedModel, preferSub1sOnly) {
     if (aMs && bMs && Math.abs(aMs - bMs) > 250) return aMs - bMs;
     return baseSpeedScore(b) - baseSpeedScore(a);
   });
-
-  if (
-    requestedModel &&
-    !SLOW_OR_PAID_OR_DEAD_RE.test(requestedModel) &&
-    pool.includes(requestedModel) &&
-    !((modelCooldownMap.get(requestedModel) || 0) > now)
-  ) {
+  if (requestedModel && !SLOW_OR_PAID_OR_DEAD_RE.test(requestedModel) && pool.includes(requestedModel) && !((modelCooldownMap.get(requestedModel) || 0) > now)) {
     return [requestedModel].concat(pool.filter((m) => m !== requestedModel));
   }
   return pool;
 }
-
+__name(buildFastestModelsOrder, "buildFastestModelsOrder");
 function pickKeyOrderWithPin(keyPool, pinnedIdx) {
   const total = keyPool.length;
   const now = Date.now();
   let start = 0;
-  if (pinnedIdx !== null && pinnedIdx !== undefined && isFinite(pinnedIdx) && pinnedIdx >= 0) {
+  if (pinnedIdx !== null && pinnedIdx !== void 0 && isFinite(pinnedIdx) && pinnedIdx >= 0) {
     start = Math.floor(pinnedIdx) % total;
   } else {
     start = keyRrCursor % total;
-    keyRrCursor = (keyRrCursor + 1) % (total * 1000);
+    keyRrCursor = (keyRrCursor + 1) % (total * 1e3);
   }
-  const ready = [], cooling = [], dead403 = [], stride = total === 20 ? 7 : 1, used = new Set();
+  const ready = [], cooling = [], dead403 = [], stride = total === 20 ? 7 : 1, used = /* @__PURE__ */ new Set();
   for (let i = 0; i < total; i++) {
     let idx = (start + i * stride) % total;
     if (used.has(idx)) {
-      for (let f = 0; f < total; f++) { if (!used.has(f)) { idx = f; break; } }
+      for (let f = 0; f < total; f++) {
+        if (!used.has(f)) {
+          idx = f;
+          break;
+        }
+      }
     }
     used.add(idx);
     if ((keyDead403Map.get(idx) || 0) > now) dead403.push(idx);
@@ -1100,26 +1033,23 @@ function pickKeyOrderWithPin(keyPool, pinnedIdx) {
   }
   return ready.concat(cooling).concat(dead403);
 }
-
-// ============================================================================
-// 6. GOOGLE RS256 AUTH + RATE LIMITER + /fs/ EDGE CDN
-// ============================================================================
+__name(pickKeyOrderWithPin, "pickKeyOrderWithPin");
 function base64UrlToBytes(str) {
   const b64 = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
-  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+  const padded = b64 + "=".repeat((4 - b64.length % 4) % 4);
   const bin = atob(padded);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-
+__name(base64UrlToBytes, "base64UrlToBytes");
 function decodeJwtJson(part) {
   return JSON.parse(new TextDecoder("utf-8").decode(base64UrlToBytes(part)));
 }
-
+__name(decodeJwtJson, "decodeJwtJson");
 async function fetchGoogleAuthJwks(forceRefresh) {
   const now = Date.now();
-  if (!forceRefresh && googleJwksCache.keys.length > 0 && (now - googleJwksCache.fetchedAt) < 3600000) {
+  if (!forceRefresh && googleJwksCache.keys.length > 0 && now - googleJwksCache.fetchedAt < 36e5) {
     return googleJwksCache.keys;
   }
   const resp = await fetch(
@@ -1132,22 +1062,29 @@ async function fetchGoogleAuthJwks(forceRefresh) {
   if (keys.length) googleJwksCache = { keys, fetchedAt: now };
   return keys;
 }
-
+__name(fetchGoogleAuthJwks, "fetchGoogleAuthJwks");
 async function verifyGoogleFirebaseIdToken(token, projectId) {
   const parts = String(token || "").trim().split(".");
   if (parts.length !== 3) return { ok: false, reason: "Invalid JWT" };
   let header, payload;
-  try { header = decodeJwtJson(parts[0]); payload = decodeJwtJson(parts[1]); }
-  catch (e) { return { ok: false, reason: "Malformed JWT" }; }
+  try {
+    header = decodeJwtJson(parts[0]);
+    payload = decodeJwtJson(parts[1]);
+  } catch (e) {
+    return { ok: false, reason: "Malformed JWT" };
+  }
   if (!header || header.alg !== "RS256" || !header.kid) return { ok: false, reason: "RS256 required" };
-  const nowSec = Math.floor(Date.now() / 1000);
+  const nowSec = Math.floor(Date.now() / 1e3);
   if (!payload || payload.aud !== projectId || payload.iss !== "https://securetoken.google.com/" + projectId) {
     return { ok: false, reason: "Project mismatch" };
   }
   if (Number(payload.exp || 0) <= nowSec) return { ok: false, reason: "Token expired" };
   let keys = await fetchGoogleAuthJwks(false);
   let jwk = keys.find((k) => k && k.kid === header.kid);
-  if (!jwk) { keys = await fetchGoogleAuthJwks(true); jwk = keys.find((k) => k && k.kid === header.kid); }
+  if (!jwk) {
+    keys = await fetchGoogleAuthJwks(true);
+    jwk = keys.find((k) => k && k.kid === header.kid);
+  }
   if (!jwk) return { ok: false, reason: "Signing key missing" };
   const cryptoKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const valid = await crypto.subtle.verify(
@@ -1158,25 +1095,27 @@ async function verifyGoogleFirebaseIdToken(token, projectId) {
   );
   return valid ? { ok: true, uid: payload.sub, email: String(payload.email || "") } : { ok: false, reason: "Invalid signature" };
 }
-
+__name(verifyGoogleFirebaseIdToken, "verifyGoogleFirebaseIdToken");
 function checkEdgeRateLimit(ip, limitPerMin) {
   const now = Date.now();
-  if (ipRateMap.size > 5000) {
+  if (ipRateMap.size > 5e3) {
     for (const [k, v] of ipRateMap.entries()) if (v.resetAt <= now) ipRateMap.delete(k);
   }
   const cur = ipRateMap.get(ip);
-  if (!cur || cur.resetAt <= now) { ipRateMap.set(ip, { count: 1, resetAt: now + 60000 }); return { allowed: true }; }
+  if (!cur || cur.resetAt <= now) {
+    ipRateMap.set(ip, { count: 1, resetAt: now + 6e4 });
+    return { allowed: true };
+  }
   cur.count++;
   if (cur.count > limitPerMin) {
-    return { allowed: false, retryAfterSec: Math.max(5, Math.ceil((cur.resetAt - now) / 1000)) };
+    return { allowed: false, retryAfterSec: Math.max(5, Math.ceil((cur.resetAt - now) / 1e3)) };
   }
   return { allowed: true };
 }
-
+__name(checkEdgeRateLimit, "checkEdgeRateLimit");
 async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
   const rawSubPath = decodeURIComponent(url.pathname.slice(4)).replace(/^\/+|\/+$/g, "");
   if (!rawSubPath || rawSubPath.includes("..")) return jsonResp({ error: "Invalid path" }, 400, corsHeaders);
-
   let docPath = "";
   if (rawSubPath.startsWith(ALLOWED_PUBLIC_PREFIX)) {
     docPath = rawSubPath;
@@ -1185,29 +1124,19 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
   } else {
     return jsonResp({ error: "Forbidden document path" }, 403, corsHeaders);
   }
-
-  const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_PROJECT_ID).trim();
+  const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
   const isShieldDoc = /shield/i.test(docPath);
   const isVolatile = /(?:manifest|registry|bundle|lock)$/i.test(docPath);
   const bypass = isShieldDoc || url.searchParams.has("fresh") || url.searchParams.has("nocache");
-
   const qs = new URLSearchParams(url.searchParams);
   qs.delete("fresh");
   qs.delete("nocache");
   const fbKey = await resolveEnvString(env && env.FIREBASE_API_KEY);
   if (!qs.get("key") && fbKey) qs.set("key", fbKey.trim());
-
-  const fsUrl =
-    "https://firestore.googleapis.com/v1/projects/" +
-    encodeURIComponent(projectId) +
-    "/databases/(default)/documents/" +
-    docPath +
-    (qs.toString() ? ("?" + qs.toString()) : "");
-
-  const edgeTtl = isShieldDoc ? 0 : (isVolatile ? 15 : 3600);
+  const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + docPath + (qs.toString() ? "?" + qs.toString() : "");
+  const edgeTtl = isShieldDoc ? 0 : isVolatile ? 15 : 3600;
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const cacheKey = new Request("https://ug-edge-cache.internal/fs-v71/" + projectId + "/" + docPath, { method: "GET" });
-
   if (!bypass && edgeTtl > 0 && cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1217,32 +1146,29 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
         h.set("X-UG-Edge-Cache", "HIT");
         return new Response(hit.body, { status: hit.status, headers: h });
       }
-    } catch (e) {}
+    } catch (e) {
+    }
   }
-
-  const upstream = await fetch(fsUrl, { method: "GET", cf: isShieldDoc ? { cacheTtl: 0, cacheEverything: false } : undefined });
+  const upstream = await fetch(fsUrl, { method: "GET", cf: isShieldDoc ? { cacheTtl: 0, cacheEverything: false } : void 0 });
   if (!upstream.ok) return jsonResp({ error: "Firestore upstream error", status: upstream.status }, upstream.status, corsHeaders);
-
   const bodyText = await upstream.text();
   const response = new Response(bodyText, {
     status: 200,
     headers: Object.assign({}, corsHeaders, {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": isShieldDoc
-        ? "no-store, max-age=0"
-        : ("public, max-age=" + edgeTtl + ", s-maxage=" + edgeTtl + ", stale-while-revalidate=120"),
+      "Cache-Control": isShieldDoc ? "no-store, max-age=0" : "public, max-age=" + edgeTtl + ", s-maxage=" + edgeTtl + ", stale-while-revalidate=120",
       "X-UG-Edge-Cache": isShieldDoc ? "BYPASS-SHIELD" : "MISS"
     })
   });
   if (!bypass && edgeTtl > 0 && cache && ctx && typeof ctx.waitUntil === "function") {
-    try { ctx.waitUntil(cache.put(cacheKey, response.clone())); } catch (e) {}
+    try {
+      ctx.waitUntil(cache.put(cacheKey, response.clone()));
+    } catch (e) {
+    }
   }
   return response;
 }
-
-// ============================================================================
-// 7. GEMINI PAYLOAD NORMALIZER + SMART 403-BYPASS 20-KEY & PARALLEL RACE RUNNERS
-// ============================================================================
+__name(handleEdgeFirestore, "handleEdgeFirestore");
 function normalizeGeminiRequest(url, reqBody) {
   const pathname = url.pathname || "/";
   const isStream = pathname.endsWith("/stream") || url.searchParams.get("stream") === "1" || /streamGenerateContent/i.test(pathname);
@@ -1251,25 +1177,30 @@ function normalizeGeminiRequest(url, reqBody) {
   if (pathMatch && pathMatch[1]) requestedModel = decodeURIComponent(pathMatch[1]);
   if (!requestedModel && reqBody && reqBody.model) requestedModel = String(reqBody.model);
   requestedModel = requestedModel.trim().replace(/^models\//i, "");
-
   let payload = null;
   if (reqBody && typeof reqBody.payload === "object" && reqBody.payload) payload = reqBody.payload;
   else if (reqBody && typeof reqBody.body === "object" && reqBody.body) payload = reqBody.body;
   else if (reqBody && typeof reqBody.request === "object" && reqBody.request) payload = reqBody.request;
-  else if (reqBody && Array.isArray(reqBody.contents)) { payload = Object.assign({}, reqBody); delete payload.model; delete payload.apiKey; }
-  else if (reqBody && typeof reqBody.prompt === "string") payload = { contents: [{ role: "user", parts: [{ text: reqBody.prompt }] }] };
-  else { payload = Object.assign({}, reqBody || {}); delete payload.model; delete payload.apiKey; }
-
+  else if (reqBody && Array.isArray(reqBody.contents)) {
+    payload = Object.assign({}, reqBody);
+    delete payload.model;
+    delete payload.apiKey;
+  } else if (reqBody && typeof reqBody.prompt === "string") payload = { contents: [{ role: "user", parts: [{ text: reqBody.prompt }] }] };
+  else {
+    payload = Object.assign({}, reqBody || {});
+    delete payload.model;
+    delete payload.apiKey;
+  }
   if (payload && Array.isArray(payload.contents)) {
     payload = Object.assign({}, payload, {
-      contents: payload.contents.map((c) => (c && !c.role ? Object.assign({ role: "user" }, c) : c))
+      contents: payload.contents.map((c) => c && !c.role ? Object.assign({ role: "user" }, c) : c)
     });
   }
   return { isStream, requestedModel, payload };
 }
-
+__name(normalizeGeminiRequest, "normalizeGeminiRequest");
 function buildFastPayloadForModel(basePayload, modelId, tokenCap) {
-  const genCfg = Object.assign({}, (basePayload && basePayload.generationConfig) || {});
+  const genCfg = Object.assign({}, basePayload && basePayload.generationConfig || {});
   if (tokenCap > 0) genCfg.maxOutputTokens = Math.min(Number(genCfg.maxOutputTokens || tokenCap), tokenCap);
   if (/^gemini-2\.5/i.test(modelId)) genCfg.thinkingConfig = { thinkingBudget: 0 };
   else if (/^gemini-3/i.test(modelId)) genCfg.thinkingConfig = { thinkingLevel: "MINIMAL", includeThoughts: false };
@@ -1277,66 +1208,68 @@ function buildFastPayloadForModel(basePayload, modelId, tokenCap) {
   else delete genCfg.thinkingConfig;
   return Object.assign({}, basePayload, { generationConfig: genCfg });
 }
-
+__name(buildFastPayloadForModel, "buildFastPayloadForModel");
 function stripThinkingConfig(payload) {
-  const genCfg = Object.assign({}, (payload && payload.generationConfig) || {});
+  const genCfg = Object.assign({}, payload && payload.generationConfig || {});
   delete genCfg.thinkingConfig;
   return Object.assign({}, payload, { generationConfig: genCfg });
 }
-
+__name(stripThinkingConfig, "stripThinkingConfig");
 async function fetchGeminiWithVertexSmart(apiKey, keySlot, modelId, sendPayload, actionSuffix, signal) {
   const hdrs = { "Content-Type": "application/json", "x-goog-api-key": apiKey };
   const glUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}${actionSuffix}`;
   const vxUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(modelId)}${actionSuffix}`;
-
   const tryVertexFirst = apiKey.startsWith("AQ.") && keyPreferVertexSet.has(keySlot);
   let urlA = tryVertexFirst ? vxUrl : glUrl;
   let gResp = await fetch(urlA, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal });
-
   if (gResp.status === 400 && sendPayload.generationConfig && sendPayload.generationConfig.thinkingConfig) {
-    try { await gResp.text(); } catch (e) {}
+    try {
+      await gResp.text();
+    } catch (e) {
+    }
     sendPayload = stripThinkingConfig(sendPayload);
     gResp = await fetch(urlA, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal });
   }
-
   if (!tryVertexFirst && (gResp.status === 401 || gResp.status === 403) && apiKey.startsWith("AQ.")) {
-    try { await gResp.text(); } catch (e) {}
+    try {
+      await gResp.text();
+    } catch (e) {
+    }
     gResp = await fetch(vxUrl, { method: "POST", headers: hdrs, body: JSON.stringify(sendPayload), signal });
     if (gResp.ok) keyPreferVertexSet.add(keySlot);
   }
   return gResp;
 }
-
+__name(fetchGeminiWithVertexSmart, "fetchGeminiWithVertexSmart");
 async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinnedKeyIdx, opts) {
   opts = opts || {};
   const tStart = Date.now();
   const tokenCap = opts.tokenCap || 2048;
-  const firstTimeoutMs = opts.firstTimeoutMs || 14000;
-  const retryTimeoutMs = opts.retryTimeoutMs || 22000;
+  const firstTimeoutMs = opts.firstTimeoutMs || 14e3;
+  const retryTimeoutMs = opts.retryTimeoutMs || 22e3;
   const maxAttempts = opts.maxAttempts || Math.min(10, Math.max(5, keyPool.length));
-
   const rankedModels = buildFastestModelsOrder(requestedModel, true);
   const orderedKeys = pickKeyOrderWithPin(keyPool, pinnedKeyIdx);
-
   let lastStatus = 503, lastErrText = "", lastModel = rankedModels[0];
   let modelIdx = 0;
   let keyIdx = 0;
   let sameModel429s = 0;
-
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const modelId = rankedModels[modelIdx % rankedModels.length];
     const keySlot = orderedKeys[keyIdx % orderedKeys.length];
     const apiKey = keyPool[keySlot];
     lastModel = modelId;
-
     const ctrl = new AbortController();
-    const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, attempt === 0 ? firstTimeoutMs : retryTimeoutMs);
+    const tm = setTimeout(() => {
+      try {
+        ctrl.abort();
+      } catch (e) {
+      }
+    }, attempt === 0 ? firstTimeoutMs : retryTimeoutMs);
     const rStart = Date.now();
-
     try {
       const sendPayload = buildFastPayloadForModel(basePayload, modelId, tokenCap);
       const gResp = await fetchGeminiWithVertexSmart(apiKey, keySlot, modelId, sendPayload, ":generateContent", ctrl.signal);
-
       if (gResp.ok) {
         const bodyTxt = await gResp.text();
         clearTimeout(tm);
@@ -1348,39 +1281,44 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
         return {
           ok: true,
           response: new Response(bodyTxt, { status: 200, headers: gResp.headers }),
-          modelId, keySlot, totalKeys: keyPool.length, attempts: attempt + 1,
-          latencyMs: Date.now() - tStart, ttfbMs: dt
+          modelId,
+          keySlot,
+          totalKeys: keyPool.length,
+          attempts: attempt + 1,
+          latencyMs: Date.now() - tStart,
+          ttfbMs: dt
         };
       }
-
       lastStatus = gResp.status;
-      try { lastErrText = await gResp.text(); } catch (e) { lastErrText = ""; }
+      try {
+        lastErrText = await gResp.text();
+      } catch (e) {
+        lastErrText = "";
+      }
       clearTimeout(tm);
-
-      // ✅ 401/403 (PERMISSION_DENIED): केवल खराब Key को 6 घंटे क्वारंटाइन करें — #1 वर्किंग मॉडल (3.5-flash-lite) पर ही अगली Key आज़माएँ!
       if (lastStatus === 401 || lastStatus === 403) {
-        keyDead403Map.set(keySlot, Date.now() + 6 * 3600 * 1000);
+        keyDead403Map.set(keySlot, Date.now() + 6 * 3600 * 1e3);
         keyIdx++;
         continue;
       }
-      // ✅ 404 (बंद मॉडल): मॉडल को डिसेबल कर अगली मॉडल पर वही सही Key आज़माएँ
       if (lastStatus === 404) {
-        disabledModelMap.set(modelId, Date.now() + 3600000);
+        disabledModelMap.set(modelId, Date.now() + 36e5);
         modelIdx++;
         continue;
       }
-      // ✅ 429 (Rate Limit): पहले अगली स्वस्थ Key पर वही वर्किंग मॉडल आज़माएँ
       if (lastStatus === 429) {
         const ra = Number(gResp.headers.get("Retry-After") || 0);
-        keyCooldownMap.set(keySlot, Date.now() + (ra > 0 ? Math.min(30, ra) : 14) * 1000);
+        keyCooldownMap.set(keySlot, Date.now() + (ra > 0 ? Math.min(30, ra) : 14) * 1e3);
         keyIdx++;
         sameModel429s++;
-        if (sameModel429s >= 2) { modelIdx++; sameModel429s = 0; }
+        if (sameModel429s >= 2) {
+          modelIdx++;
+          sameModel429s = 0;
+        }
         continue;
       }
-      // ✅ 500/503 (मॉडल ओवरलोड): अगले मॉडल + अगली Key पर जाएँ
       if (lastStatus >= 500) {
-        modelCooldownMap.set(modelId, Date.now() + 15000);
+        modelCooldownMap.set(modelId, Date.now() + 15e3);
         modelIdx++;
         keyIdx++;
         continue;
@@ -1396,13 +1334,11 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
   }
   return { ok: false, lastStatus, lastErrText, lastModelTried: lastModel, attempts: maxAttempts, latencyMs: Date.now() - tStart };
 }
-
+__name(callGeminiPinned20Key, "callGeminiPinned20Key");
 async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStream, pinnedKeyIdx) {
   const tStart = Date.now();
   const rankedModels = buildFastestModelsOrder(requestedModel, true);
   const orderedKeys = pickKeyOrderWithPin(keyPool, pinnedKeyIdx);
-
-  // पहले 3 रेसर्स में सबसे तेज़ LIVE मॉडल (gemini-3.5-flash-lite) को 3 अलग-अलग Keys पर चलाएँ ताकि 1-2 खराब Keys होने पर भी तुरंत 200 OK मिले!
   const totalRacers = Math.min(5, Math.max(2, orderedKeys.length));
   const racerSpecs = [];
   for (let i = 0; i < totalRacers; i++) {
@@ -1413,20 +1349,25 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
       modelId: modelForRacer,
       keySlot,
       apiKey: keyPool[keySlot],
-      delayMs: i < 2 ? 0 : (i === 2 ? 1200 : (i === 3 ? 2800 : 4800)),
+      delayMs: i < 2 ? 0 : i === 2 ? 1200 : i === 3 ? 2800 : 4800,
       started: false
     });
   }
-
   return await new Promise((resolve) => {
     let settled = false, finishedCount = 0, lastStatus = 503, lastErrText = "", lastModelTried = racerSpecs[0].modelId;
     const controllers = [], timers = [];
-
     function cleanupOthers(winnerIdx) {
       timers.forEach((tm) => clearTimeout(tm));
-      controllers.forEach((c, idx) => { if (idx !== winnerIdx && c) { try { c.abort(); } catch (e) {} } });
+      controllers.forEach((c, idx) => {
+        if (idx !== winnerIdx && c) {
+          try {
+            c.abort();
+          } catch (e) {
+          }
+        }
+      });
     }
-
+    __name(cleanupOthers, "cleanupOthers");
     function markFailed(spec, status, errText) {
       if (settled) return;
       finishedCount++;
@@ -1438,92 +1379,148 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
         if (nextSpec) startRacer(nextSpec);
       }
       if (finishedCount >= racerSpecs.length) {
-        settled = true; cleanupOthers(-1);
+        settled = true;
+        cleanupOthers(-1);
         resolve({ ok: false, lastStatus, lastErrText, lastModelTried, attempts: finishedCount, latencyMs: Date.now() - tStart });
       }
     }
-
+    __name(markFailed, "markFailed");
     async function executeRacer(spec) {
       const rStart = Date.now(), ctrl = new AbortController();
       controllers[spec.racerIdx] = ctrl;
-      const killTm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, isStream ? 32000 : 45000);
+      const killTm = setTimeout(() => {
+        try {
+          ctrl.abort();
+        } catch (e) {
+        }
+      }, isStream ? 32e3 : 45e3);
       timers.push(killTm);
-
       const action = isStream ? ":streamGenerateContent?alt=sse" : ":generateContent";
       const sendPayload = buildFastPayloadForModel(basePayload, spec.modelId, 0);
-
       try {
         const gResp = await fetchGeminiWithVertexSmart(spec.apiKey, spec.keySlot, spec.modelId, sendPayload, action, ctrl.signal);
-        if (settled) { try { if (gResp.body) gResp.body.cancel(); } catch (e) {} clearTimeout(killTm); return; }
-
+        if (settled) {
+          try {
+            if (gResp.body) gResp.body.cancel();
+          } catch (e) {
+          }
+          clearTimeout(killTm);
+          return;
+        }
         if (!gResp.ok) {
-          const st = gResp.status; let txt = ""; try { txt = await gResp.text(); } catch (e) {}
-          if (st === 404) disabledModelMap.set(spec.modelId, Date.now() + 3600000);
-          else if (st === 401 || st === 403) keyDead403Map.set(spec.keySlot, Date.now() + 6 * 3600 * 1000);
+          const st = gResp.status;
+          let txt = "";
+          try {
+            txt = await gResp.text();
+          } catch (e) {
+          }
+          if (st === 404) disabledModelMap.set(spec.modelId, Date.now() + 36e5);
+          else if (st === 401 || st === 403) keyDead403Map.set(spec.keySlot, Date.now() + 6 * 3600 * 1e3);
           else if (st === 429) {
             const ra = Number(gResp.headers.get("Retry-After") || 0);
-            keyCooldownMap.set(spec.keySlot, Date.now() + (ra > 0 ? Math.min(35, ra) : 14) * 1000);
-          } else if (st >= 500) modelCooldownMap.set(spec.modelId, Date.now() + 15000);
-          clearTimeout(killTm); markFailed(spec, st, txt); return;
+            keyCooldownMap.set(spec.keySlot, Date.now() + (ra > 0 ? Math.min(35, ra) : 14) * 1e3);
+          } else if (st >= 500) modelCooldownMap.set(spec.modelId, Date.now() + 15e3);
+          clearTimeout(killTm);
+          markFailed(spec, st, txt);
+          return;
         }
-
         if (isStream && gResp.body && typeof gResp.body.getReader === "function") {
           const reader = gResp.body.getReader();
           const first = await reader.read();
           clearTimeout(killTm);
-          if (settled) { try { reader.cancel(); } catch (e) {} return; }
+          if (settled) {
+            try {
+              reader.cancel();
+            } catch (e) {
+            }
+            return;
+          }
           if (first.done || !first.value || first.value.byteLength === 0) {
-            try { reader.cancel(); } catch (e) {}
+            try {
+              reader.cancel();
+            } catch (e) {
+            }
             markFailed(spec, 503, '{"error":"Empty SSE stream"}');
             return;
           }
-          settled = true; cleanupOthers(spec.racerIdx);
+          settled = true;
+          cleanupOthers(spec.racerIdx);
           const ttfbMs = Date.now() - rStart;
           recordModelSpeed(spec.modelId, ttfbMs);
           keyCooldownMap.delete(spec.keySlot);
           keyDead403Map.delete(spec.keySlot);
           modelCooldownMap.delete(spec.modelId);
-
           const winnerStream = new ReadableStream({
-            start(controller) { controller.enqueue(first.value); },
+            start(controller) {
+              controller.enqueue(first.value);
+            },
             async pull(controller) {
               try {
                 const step = await reader.read();
                 if (step.done) controller.close();
                 else controller.enqueue(step.value);
-              } catch (e) { try { controller.close(); } catch (e2) {} }
+              } catch (e) {
+                try {
+                  controller.close();
+                } catch (e2) {
+                }
+              }
             },
-            cancel() { try { reader.cancel(); } catch (e) {} try { ctrl.abort(); } catch (e) {} }
+            cancel() {
+              try {
+                reader.cancel();
+              } catch (e) {
+              }
+              try {
+                ctrl.abort();
+              } catch (e) {
+              }
+            }
           });
           resolve({
-            ok: true, response: new Response(winnerStream, { status: 200, headers: gResp.headers }),
-            modelId: spec.modelId, keySlot: spec.keySlot, totalKeys: keyPool.length,
-            attempts: finishedCount + 1, latencyMs: Date.now() - tStart, ttfbMs
+            ok: true,
+            response: new Response(winnerStream, { status: 200, headers: gResp.headers }),
+            modelId: spec.modelId,
+            keySlot: spec.keySlot,
+            totalKeys: keyPool.length,
+            attempts: finishedCount + 1,
+            latencyMs: Date.now() - tStart,
+            ttfbMs
           });
           return;
         }
-
         const fullBody = await gResp.text();
         clearTimeout(killTm);
         if (settled) return;
-        settled = true; cleanupOthers(spec.racerIdx);
+        settled = true;
+        cleanupOthers(spec.racerIdx);
         const totalMs = Date.now() - rStart;
         recordModelSpeed(spec.modelId, totalMs);
         keyCooldownMap.delete(spec.keySlot);
         keyDead403Map.delete(spec.keySlot);
         modelCooldownMap.delete(spec.modelId);
         resolve({
-          ok: true, response: new Response(fullBody, { status: 200, headers: gResp.headers }),
-          modelId: spec.modelId, keySlot: spec.keySlot, totalKeys: keyPool.length,
-          attempts: finishedCount + 1, latencyMs: Date.now() - tStart, ttfbMs: totalMs
+          ok: true,
+          response: new Response(fullBody, { status: 200, headers: gResp.headers }),
+          modelId: spec.modelId,
+          keySlot: spec.keySlot,
+          totalKeys: keyPool.length,
+          attempts: finishedCount + 1,
+          latencyMs: Date.now() - tStart,
+          ttfbMs: totalMs
         });
       } catch (err) {
         clearTimeout(killTm);
         if (!settled) markFailed(spec, 503, JSON.stringify({ error: String(err && err.message ? err.message : err) }));
       }
     }
-
-    function startRacer(spec) { if (settled || spec.started) return; spec.started = true; executeRacer(spec); }
+    __name(executeRacer, "executeRacer");
+    function startRacer(spec) {
+      if (settled || spec.started) return;
+      spec.started = true;
+      executeRacer(spec);
+    }
+    __name(startRacer, "startRacer");
     racerSpecs.forEach((spec) => {
       if (spec.delayMs === 0) startRacer(spec);
       else timers.push(setTimeout(() => startRacer(spec), spec.delayMs));
@@ -1532,43 +1529,1187 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
 }
 
 // ============================================================================
-// 8. MAIN CLOUDFLARE WORKER ENTRYPOINT
+// STAGE 5 FINAL — SECURITY-HARDENED CLOUDFLARE WORKER PDF EXTRACTOR MODULE
+// (100% COMPLETE, 0 SYNTAX ERRORS — DIRECT PASTE INTO worker.js)
+// Replace your existing PDF Extractor block in worker.js from:
+//   const STAGE3_LIMITS = ...  (or // ==== STAGE 2/3/5 PDF EXTRACTOR ====)
+// down to:
+//   // ==================== END STAGE ... ====================
+// Keep the `if (pathname.startsWith("/api/pdf-extract/"))` hook inside worker_default!
 // ============================================================================
-export default {
+
+const STAGE3_LIMITS = Object.freeze({
+  minSlots: 1,
+  maxSlots: 20,
+  defaultSlots: 20,
+  minWorkers: 1,
+  maxWorkers: 16,
+  defaultWorkers: 10,
+  minBatchSize: 1,
+  maxBatchSize: 5,
+  defaultBatchSize: 1,
+  minRetries: 0,
+  maxRetries: 6,
+  defaultRetries: 3,
+  minTimeoutMs: 10000,
+  maxTimeoutMs: 60000,
+  defaultTimeoutMs: 28000,
+  minPerKeyConcurrency: 1,
+  maxPerKeyConcurrency: 4,
+  defaultPerKeyConcurrency: 2,
+  minPerKeyRpm: 1,
+  maxPerKeyRpm: 30,
+  defaultPerKeyRpm: 10,
+  maxPagesPerDoc: 1000,
+  maxPayloadBytes: 12 * 1024 * 1024,
+  allowedQualities: ["fast", "balanced", "high"],
+  allowedLanguages: ["hi", "en", "bilingual"]
+});
+
+const __UG_PDF_OPT_LETTERS = ["A", "B", "C", "D"];
+const __UG_PDF_MAP_CODE = {
+  "1": "A",
+  "2": "B",
+  "3": "C",
+  "4": "D",
+  "\u0905": "A",
+  "\u092C": "B",
+  "\u0938": "C",
+  "\u0926": "D"
+};
+
+const __UG_PDF_SYSTEM_PROMPT = [
+  "You are the Unlimited Gyan Bilingual Studio PDF Question Extraction Engine.",
+  "Extract ALL exam questions in exact source order with original wording, 4 options in A-D order, tables and Match-the-Columns as pipe tables (| col1 | col2 |), and full bilingual Hindi + English.",
+  "BILINGUAL OPTIONS RULE (MANDATORY): Always populate `optionsHi` (4 items in pure Hindi) and `optionsEn` (4 items in clean English). For `options` (4 items), use `Hindi / English` format when text differs (e.g. `पूर्व / East`), and keep pure numbers/symbols as a single clean value (e.g. `₹2400`, `21(3/7)%`).",
+  "FORMATTING: Use clean plain text for simple numbers/percentages/currency (e.g., 10%, ₹480, 21(3/7)%, 1.3, 7.68) — DO NOT wrap simple percentages or numbers in $...$ LaTeX. Use clean questionNumber digits only (e.g., \"5\" not \"Q.5\").",
+  "VISUALS / GRAPHS / VENN DIAGRAMS / IMAGE TABLES (CRITICAL): Never invent illustrations. Whenever a question contains or references a graph, Venn diagram, geometry figure, circuit, mirror/water image, figure-series, or image-based table, set `hasVisualAsset=true`, describe it in `visualDescription`, AND return `visualBbox`: [ymin, xmin, ymax, xmax] as integers on a 0-1000 scale locating that exact visual/diagram area (including option figures if options are diagrams) on the attached page image.",
+  "Answer detection priority:",
+  "1. explicit_indicator (green tick, checkmark, [Correct Answer])",
+  "2. solution_match (solution text explicitly states the option)",
+  "3. visual_indicator (green highlight / [GREEN_ANS:...])",
+  "4. remaining_option (exactly 3 red/cross options -> 4th option)",
+  "5. explicit_label (Ans:, Correct Answer:, सही उत्तर:)",
+  "CRITICAL: Never silently assume option A. If answer cannot be verified confidently, set answer=\"\", answerEvidenceSource=\"unverified\", reviewRequired=true, confidence<=0.55.",
+  "Return STRICT JSON ONLY: {\"pageSection\":\"...\",\"questions\":[{\"questionNumber\":\"\",\"pageNumber\":1,\"section\":\"\",\"questionHi\":\"\",\"questionEn\":\"\",\"options\":[\"\",\"\",\"\",\"\"],\"optionsHi\":[\"\",\"\",\"\",\"\"],\"optionsEn\":[\"\",\"\",\"\",\"\"],\"answer\":\"\",\"answerEvidenceSource\":\"\",\"answerEvidenceDetail\":\"\",\"solutionHi\":\"\",\"solutionEn\":\"\",\"solution\":\"\",\"hasVisualAsset\":false,\"visualDescription\":\"\",\"visualBbox\":[],\"confidence\":0.95,\"reviewRequired\":false}]}"
+].join("\n");
+
+function __ugCleanReadableMath(str) {
+  if (!str) return "";
+  return String(str)
+    .replace(/\$(\d+)\s*\\frac\{([^}]+)\}\{([^}]+)\}\s*\\%\$/g, "$1($2/$3)%")
+    .replace(/\$\\frac\{([^}]+)\}\{([^}]+)\}\s*\\%\$/g, "($1/$2)%")
+    .replace(/\$\\frac\{([^}]+)\}\{([^}]+)\}\$/g, "($1/$2)")
+    .replace(/(\d+)\s*\\frac\{([^}]+)\}\{([^}]+)\}/g, "$1($2/$3)")
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1/$2)")
+    .replace(/\$([0-9.,+\-×÷=₹°\s]+)\\%\$/g, "$1%")
+    .replace(/\$([0-9.,₹\s]+)\$/g, "$1")
+    .replace(/\\%/g, "%")
+    .replace(/\\times/g, "×")
+    .replace(/\\div/g, "÷")
+    .replace(/\\sqrt\{([^}]+)\}/g, "√($1)")
+    .replace(/\\rightarrow|\\Rightarrow/g, "→");
+}
+__name(__ugCleanReadableMath, "__ugCleanReadableMath");
+
+function __ugRedactWorkerSecrets(input) {
+  if (input === null || input === undefined) return "";
+  return String(input)
+    .replace(/AIza[0-9A-Za-z\-_]{20,}/g, "[REDACTED_AIZA_KEY]")
+    .replace(/AQ\.[0-9A-Za-z_.\-]{20,}/g, "[REDACTED_AQ_KEY]")
+    .replace(/(Bearer\s+)[A-Za-z0-9._\-]{8,}/gi, "$1[REDACTED_TOKEN]")
+    .replace(/([?&]key=)[^&\s"']+/gi, "$1[REDACTED_KEY]");
+}
+__name(__ugRedactWorkerSecrets, "__ugRedactWorkerSecrets");
+
+function __ugClampInt(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+__name(__ugClampInt, "__ugClampInt");
+
+function __ugSanitizeAdminConfig(raw, base) {
+  const src = Object.assign({}, base || {
+    activeApiSlots: STAGE3_LIMITS.defaultSlots,
+    workerCount: STAGE3_LIMITS.defaultWorkers,
+    batchSize: STAGE3_LIMITS.defaultBatchSize,
+    maxRetries: STAGE3_LIMITS.defaultRetries,
+    requestTimeoutMs: STAGE3_LIMITS.defaultTimeoutMs,
+    extractionQuality: "balanced",
+    perKeyMaxConcurrency: STAGE3_LIMITS.defaultPerKeyConcurrency,
+    perKeyRpmLimit: STAGE3_LIMITS.defaultPerKeyRpm,
+    paused: false
+  }, raw || {});
+
+  const q = String(src.extractionQuality || "balanced").toLowerCase();
+  return {
+    activeApiSlots: __ugClampInt(src.activeApiSlots, STAGE3_LIMITS.minSlots, STAGE3_LIMITS.maxSlots, STAGE3_LIMITS.defaultSlots),
+    workerCount: __ugClampInt(src.workerCount, STAGE3_LIMITS.minWorkers, STAGE3_LIMITS.maxWorkers, STAGE3_LIMITS.defaultWorkers),
+    batchSize: __ugClampInt(src.batchSize, STAGE3_LIMITS.minBatchSize, STAGE3_LIMITS.maxBatchSize, STAGE3_LIMITS.defaultBatchSize),
+    maxRetries: __ugClampInt(src.maxRetries, STAGE3_LIMITS.minRetries, STAGE3_LIMITS.maxRetries, STAGE3_LIMITS.defaultRetries),
+    requestTimeoutMs: __ugClampInt(src.requestTimeoutMs, STAGE3_LIMITS.minTimeoutMs, STAGE3_LIMITS.maxTimeoutMs, STAGE3_LIMITS.defaultTimeoutMs),
+    extractionQuality: STAGE3_LIMITS.allowedQualities.includes(q) ? q : "balanced",
+    perKeyMaxConcurrency: __ugClampInt(src.perKeyMaxConcurrency, STAGE3_LIMITS.minPerKeyConcurrency, STAGE3_LIMITS.maxPerKeyConcurrency, STAGE3_LIMITS.defaultPerKeyConcurrency),
+    perKeyRpmLimit: __ugClampInt(src.perKeyRpmLimit, STAGE3_LIMITS.minPerKeyRpm, STAGE3_LIMITS.maxPerKeyRpm, STAGE3_LIMITS.defaultPerKeyRpm),
+    paused: Boolean(src.paused)
+  };
+}
+__name(__ugSanitizeAdminConfig, "__ugSanitizeAdminConfig");
+
+const __ugStage3State = {
+  config: __ugSanitizeAdminConfig({}),
+  slots: Array.from({ length: STAGE3_LIMITS.maxSlots }, (_, idx) => ({
+    slotId: idx + 1,
+    enabled: true,
+    label: `API Slot ${idx + 1}`,
+    rpmLimit: STAGE3_LIMITS.defaultPerKeyRpm,
+    maxConcurrency: STAGE3_LIMITS.defaultPerKeyConcurrency,
+    modelOverride: "",
+    configured: false,
+    envName: "",
+    maskedKey: "",
+    keyType: "none",
+    inFlight: 0,
+    requestTimestamps: [],
+    totalRequests: 0,
+    successCount: 0,
+    errorCount: 0,
+    rateLimitCount: 0,
+    retryCount: 0,
+    consecutiveFailures: 0,
+    cooldownUntil: 0,
+    quarantinedUntil: 0,
+    lastLatencyMs: 0,
+    lastModelUsed: "",
+    lastError: "",
+    lastUsedAt: 0
+  })),
+  metrics: {
+    totalRequests: 0,
+    successfulRequests: 0,
+    failedRequests: 0,
+    retryCount: 0,
+    rateLimitEvents: 0,
+    lastUpdatedAt: Date.now()
+  },
+  jobs: new Map(),
+  kvHydrated: false
+};
+
+async function __ugResolveCallerPrincipal(request, env) {
+  const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
+  const masterEmail = String(env && env.MASTER_EMAIL || "unlimitegyantest2.0@gmail.com").trim().toLowerCase();
+  const authHeader = String(request.headers.get("Authorization") || "").trim();
+
+  if (authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7).trim();
+    const adminSecret = await resolveEnvString(env && env.ADMIN_API_TOKEN);
+    if (adminSecret && token === adminSecret.trim()) {
+      return { authenticated: true, isMaster: true, uid: "admin_token", email: masterEmail };
+    }
+    const chk = await verifyGoogleFirebaseIdToken(token, projectId);
+    if (chk.ok) {
+      const em = String(chk.email || "").toLowerCase();
+      return { authenticated: true, isMaster: em === masterEmail, uid: String(chk.uid || ""), email: em };
+    }
+    return { authenticated: false, invalidToken: true, reason: chk.reason || "Invalid token", isMaster: false, uid: "", email: "" };
+  }
+  return { authenticated: false, invalidToken: false, isMaster: false, uid: "", email: "" };
+}
+__name(__ugResolveCallerPrincipal, "__ugResolveCallerPrincipal");
+
+async function __ugHydrateStage3FromKv(env) {
+  if (__ugStage3State.kvHydrated || !env || !env.PDF_EXTRACTOR_KV) return;
+  __ugStage3State.kvHydrated = true;
+  try {
+    const saved = await env.PDF_EXTRACTOR_KV.get("stage3:admin_state", { type: "json" });
+    if (saved && saved.config) __ugStage3State.config = __ugSanitizeAdminConfig(saved.config, __ugStage3State.config);
+    if (saved && Array.isArray(saved.slotPrefs)) {
+      saved.slotPrefs.forEach((p) => {
+        const s = __ugStage3State.slots[Number(p.slotId) - 1];
+        if (!s) return;
+        if (typeof p.enabled === "boolean") s.enabled = p.enabled;
+        if (p.label) s.label = String(p.label).slice(0, 48);
+        if (p.rpmLimit) s.rpmLimit = __ugClampInt(p.rpmLimit, STAGE3_LIMITS.minPerKeyRpm, STAGE3_LIMITS.maxPerKeyRpm, s.rpmLimit);
+        if (p.maxConcurrency) s.maxConcurrency = __ugClampInt(p.maxConcurrency, STAGE3_LIMITS.minPerKeyConcurrency, STAGE3_LIMITS.maxPerKeyConcurrency, s.maxConcurrency);
+        if (typeof p.modelOverride === "string") s.modelOverride = p.modelOverride.trim().slice(0, 48);
+      });
+    }
+  } catch (e) {}
+}
+__name(__ugHydrateStage3FromKv, "__ugHydrateStage3FromKv");
+
+async function __ugPersistStage3ToKv(env) {
+  if (!env || !env.PDF_EXTRACTOR_KV) return;
+  try {
+    await env.PDF_EXTRACTOR_KV.put("stage3:admin_state", JSON.stringify({
+      config: __ugStage3State.config,
+      slotPrefs: __ugStage3State.slots.map((s) => ({
+        slotId: s.slotId, enabled: s.enabled, label: s.label,
+        rpmLimit: s.rpmLimit, maxConcurrency: s.maxConcurrency, modelOverride: s.modelOverride
+      })),
+      savedAt: Date.now()
+    }));
+  } catch (e) {}
+}
+__name(__ugPersistStage3ToKv, "__ugPersistStage3ToKv");
+
+function __ugPruneRpmWindow(slot, now) {
+  const cutoff = now - 60000;
+  if (slot.requestTimestamps.length) slot.requestTimestamps = slot.requestTimestamps.filter((ts) => ts > cutoff);
+  return slot.requestTimestamps.length;
+}
+__name(__ugPruneRpmWindow, "__ugPruneRpmWindow");
+
+function __ugComputeSlotStatus(slot, now) {
+  if (!slot.configured) return "unconfigured";
+  if (!slot.enabled) return "disabled";
+  if (slot.quarantinedUntil > now) return "quarantined_403";
+  if (slot.cooldownUntil > now) return "cooling_down";
+  const rpmUsed = __ugPruneRpmWindow(slot, now);
+  const effRpm = Math.min(slot.rpmLimit, __ugStage3State.config.perKeyRpmLimit);
+  const effConc = Math.min(slot.maxConcurrency, __ugStage3State.config.perKeyMaxConcurrency);
+  if (rpmUsed >= effRpm) return "rpm_limited";
+  if (slot.inFlight >= effConc) return "busy";
+  return "ready";
+}
+__name(__ugComputeSlotStatus, "__ugComputeSlotStatus");
+
+function __ugSyncSlotsWithServerKeys(keyInfo) {
+  const now = Date.now();
+  const keys = Array.isArray(keyInfo && keyInfo.keys) ? keyInfo.keys : [];
+  const meta = Array.isArray(keyInfo && keyInfo.meta) ? keyInfo.meta : [];
+  for (let i = 0; i < STAGE3_LIMITS.maxSlots; i++) {
+    const slot = __ugStage3State.slots[i];
+    const k = keys[i] || "";
+    const m = meta[i] || null;
+    slot.configured = Boolean(k);
+    slot.envName = m ? String(m.envName || "") : "";
+    slot.maskedKey = m ? String(m.mask || "") : "";
+    slot.keyType = k.startsWith("AQ.") ? "AQ.2026" : (k.startsWith("AIza") ? "AIza" : "none");
+    const deadUntil = Number(keyDead403Map.get(i) || 0);
+    if (deadUntil > slot.quarantinedUntil) slot.quarantinedUntil = deadUntil;
+    const coolUntil = Number(keyCooldownMap.get(i) || 0);
+    if (coolUntil > slot.cooldownUntil) slot.cooldownUntil = coolUntil;
+    if (slot.cooldownUntil > 0 && slot.cooldownUntil <= now) slot.cooldownUntil = 0;
+    if (slot.quarantinedUntil > 0 && slot.quarantinedUntil <= now) slot.quarantinedUntil = 0;
+  }
+  return keys;
+}
+__name(__ugSyncSlotsWithServerKeys, "__ugSyncSlotsWithServerKeys");
+
+function __ugApplyClientSlotOverrides(overrides) {
+  if (!overrides || typeof overrides !== "object") return;
+  if (Array.isArray(overrides.disabledSlotIds)) {
+    const disSet = new Set(overrides.disabledSlotIds.map(Number));
+    __ugStage3State.slots.forEach((s) => {
+      s.enabled = !disSet.has(s.slotId);
+    });
+  }
+}
+__name(__ugApplyClientSlotOverrides, "__ugApplyClientSlotOverrides");
+
+function __ugBuildSafePoolSnapshot() {
+  const now = Date.now();
+  const cfg = __ugStage3State.config;
+  let configuredCount = 0, enabledCount = 0, readyCount = 0, coolingCount = 0, quarantinedCount = 0, activeInFlight = 0;
+  const slots = __ugStage3State.slots.map((s) => {
+    const rpmUsed = __ugPruneRpmWindow(s, now);
+    const status = __ugComputeSlotStatus(s, now);
+    if (s.configured) configuredCount++;
+    if (s.configured && s.enabled) enabledCount++;
+    if (status === "ready" || status === "busy") readyCount++;
+    if (status === "cooling_down" || status === "rpm_limited") coolingCount++;
+    if (status === "quarantined_403") quarantinedCount++;
+    activeInFlight += s.inFlight;
+    return {
+      slotId: s.slotId, label: s.label, configured: s.configured, enabled: s.enabled,
+      envName: s.envName, maskedKey: s.maskedKey, keyType: s.keyType, status,
+      rpmUsed, rpmLimit: Math.min(s.rpmLimit, cfg.perKeyRpmLimit), slotRpmLimit: s.rpmLimit,
+      inFlight: s.inFlight, maxConcurrency: Math.min(s.maxConcurrency, cfg.perKeyMaxConcurrency),
+      slotMaxConcurrency: s.maxConcurrency, modelOverride: s.modelOverride,
+      totalRequests: s.totalRequests, successCount: s.successCount, errorCount: s.errorCount,
+      rateLimitCount: s.rateLimitCount, retryCount: s.retryCount, consecutiveFailures: s.consecutiveFailures,
+      cooldownRemainingSec: s.cooldownUntil > now ? Math.ceil((s.cooldownUntil - now) / 1000) : 0,
+      quarantineRemainingSec: s.quarantinedUntil > now ? Math.ceil((s.quarantinedUntil - now) / 1000) : 0,
+      lastLatencyMs: s.lastLatencyMs, lastModelUsed: s.lastModelUsed,
+      lastError: __ugRedactWorkerSecrets(s.lastError), lastUsedAt: s.lastUsedAt
+    };
+  });
+  return {
+    configuredCount, enabledCount, activeSlotsEffective: Math.min(enabledCount, cfg.activeApiSlots),
+    readyCount, coolingCount, quarantinedCount, activeInFlight, slots
+  };
+}
+__name(__ugBuildSafePoolSnapshot, "__ugBuildSafePoolSnapshot");
+
+function __ugAcquireQuotaAwareSlot(keys, preferredSlotId, triedSlotIds) {
+  const now = Date.now();
+  const maxActive = Math.max(1, Math.min(STAGE3_LIMITS.maxSlots, __ugStage3State.config.activeApiSlots));
+  const enabledConfigured = __ugStage3State.slots.filter((s) => s.configured && s.enabled && keys[s.slotId - 1]).slice(0, maxActive);
+  if (!enabledConfigured.length) return { slot: null, reason: "No enabled Gemini API slots available.", retryAfterMs: 0 };
+
+  let soonestWaitMs = 0;
+  const eligible = [];
+  for (const s of enabledConfigured) {
+    if (triedSlotIds && triedSlotIds.has(s.slotId)) continue;
+    const status = __ugComputeSlotStatus(s, now);
+    if (status === "quarantined_403") continue;
+    if (status === "cooling_down") {
+      const wait = Math.max(500, s.cooldownUntil - now);
+      if (!soonestWaitMs || wait < soonestWaitMs) soonestWaitMs = wait;
+      continue;
+    }
+    if (status === "rpm_limited") {
+      const oldest = s.requestTimestamps[0] || now;
+      const wait = Math.max(1000, (oldest + 60000) - now);
+      if (!soonestWaitMs || wait < soonestWaitMs) soonestWaitMs = wait;
+      continue;
+    }
+    if (status === "busy") {
+      if (!soonestWaitMs || 800 < soonestWaitMs) soonestWaitMs = 800;
+      continue;
+    }
+    eligible.push(s);
+  }
+  if (!eligible.length) {
+    return { slot: null, reason: "All active API slots are rate-limited, cooling down, or at concurrency capacity.", retryAfterMs: soonestWaitMs || 2500 };
+  }
+  if (preferredSlotId) {
+    const pinned = eligible.find((s) => s.slotId === Number(preferredSlotId));
+    if (pinned) return { slot: pinned, apiKey: keys[pinned.slotId - 1] };
+  }
+  eligible.sort((a, b) => {
+    const aScore = a.inFlight * 100 + (a.requestTimestamps.length / Math.max(1, a.rpmLimit)) * 50 + a.consecutiveFailures * 35 + (a.lastUsedAt / 1e13);
+    const bScore = b.inFlight * 100 + (b.requestTimestamps.length / Math.max(1, b.rpmLimit)) * 50 + b.consecutiveFailures * 35 + (b.lastUsedAt / 1e13);
+    return aScore - bScore;
+  });
+  return { slot: eligible[0], apiKey: keys[eligible[0].slotId - 1] };
+}
+__name(__ugAcquireQuotaAwareSlot, "__ugAcquireQuotaAwareSlot");
+
+function __ugPickModelsForQuality(quality, requestedModel) {
+  const q = String(quality || __ugStage3State.config.extractionQuality || "balanced").toLowerCase();
+  const baseOrder = buildFastestModelsOrder(requestedModel, true);
+  if (q === "high") {
+    const highPref = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+    const merged = [];
+    if (requestedModel && !SLOW_OR_PAID_OR_DEAD_RE.test(requestedModel)) merged.push(requestedModel);
+    highPref.concat(baseOrder).forEach((m) => { if (!merged.includes(m)) merged.push(m); });
+    return merged;
+  }
+  return baseOrder;
+}
+__name(__ugPickModelsForQuality, "__ugPickModelsForQuality");
+
+async function __ugCallGeminiStage3Pool(keys, basePayload, opts) {
+  opts = opts || {};
+  const cfg = __ugStage3State.config;
+  const maxRetries = __ugClampInt(opts.maxRetries ?? cfg.maxRetries, STAGE3_LIMITS.minRetries, STAGE3_LIMITS.maxRetries, cfg.maxRetries);
+  const timeoutMs = __ugClampInt(opts.timeoutMs ?? cfg.requestTimeoutMs, STAGE3_LIMITS.minTimeoutMs, STAGE3_LIMITS.maxTimeoutMs, cfg.requestTimeoutMs);
+  const quality = opts.extractionQuality || cfg.extractionQuality || "balanced";
+  const tokenCap = quality === "fast" ? 4096 : 8192;
+  const models = __ugPickModelsForQuality(quality, opts.requestedModel || "");
+  const triedSlots = new Set();
+  const tStart = Date.now();
+  let lastStatus = 503, lastError = "No active API slot succeeded.", lastModel = models[0], retriesUsed = 0;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (attempt > 0) {
+      retriesUsed++;
+      __ugStage3State.metrics.retryCount++;
+      const backoffMs = Math.min(8000, 700 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 250));
+      await new Promise((r) => setTimeout(r, backoffMs));
+    }
+    const pick = __ugAcquireQuotaAwareSlot(keys, attempt === 0 ? opts.preferredSlotId : null, triedSlots);
+    if (!pick.slot) {
+      if (triedSlots.size > 0 && attempt < maxRetries) {
+        triedSlots.clear();
+        await new Promise((r) => setTimeout(r, Math.min(3500, pick.retryAfterMs || 1500)));
+        continue;
+      }
+      return { ok: false, status: 429, error: pick.reason, retryAfterSec: Math.max(2, Math.ceil((pick.retryAfterMs || 3000) / 1000)), retriesUsed, latencyMs: Date.now() - tStart };
+    }
+    const slot = pick.slot;
+    const modelId = slot.modelOverride || models[attempt % models.length];
+    lastModel = modelId;
+    triedSlots.add(slot.slotId);
+
+    const now = Date.now();
+    slot.inFlight++; slot.totalRequests++; slot.lastUsedAt = now; slot.requestTimestamps.push(now);
+    __ugStage3State.metrics.totalRequests++; __ugStage3State.metrics.lastUpdatedAt = now;
+
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs);
+    const reqStart = Date.now();
+
+    try {
+      const sendPayload = buildFastPayloadForModel(basePayload, modelId, tokenCap);
+      const gResp = await fetchGeminiWithVertexSmart(pick.apiKey, slot.slotId - 1, modelId, sendPayload, ":generateContent", ctrl.signal);
+      clearTimeout(tm);
+      const dt = Date.now() - reqStart;
+
+      if (gResp.ok) {
+        const bodyTxt = await gResp.text();
+        slot.inFlight = Math.max(0, slot.inFlight - 1);
+        slot.successCount++; slot.consecutiveFailures = 0; slot.cooldownUntil = 0; slot.quarantinedUntil = 0;
+        slot.lastLatencyMs = dt; slot.lastModelUsed = modelId; slot.lastError = "";
+        __ugStage3State.metrics.successfulRequests++;
+        recordModelSpeed(modelId, dt);
+        keyCooldownMap.delete(slot.slotId - 1);
+        keyDead403Map.delete(slot.slotId - 1);
+        modelCooldownMap.delete(modelId);
+        return { ok: true, bodyText: bodyTxt, modelId, slotId: slot.slotId, totalKeys: keys.length, retriesUsed, latencyMs: Date.now() - tStart, ttfbMs: dt };
+      }
+
+      lastStatus = gResp.status;
+      const errTxt = __ugRedactWorkerSecrets(await gResp.text().catch(() => ""));
+      lastError = `HTTP ${lastStatus} on slot #${slot.slotId} (${modelId}): ${errTxt.slice(0, 160)}`;
+      slot.inFlight = Math.max(0, slot.inFlight - 1);
+      slot.errorCount++; slot.consecutiveFailures++; slot.lastError = lastError; slot.lastLatencyMs = dt;
+      __ugStage3State.metrics.failedRequests++;
+
+      if (lastStatus === 401 || lastStatus === 403) {
+        const qUntil = Date.now() + 6 * 3600 * 1000;
+        slot.quarantinedUntil = qUntil;
+        keyDead403Map.set(slot.slotId - 1, qUntil);
+        continue;
+      }
+      if (lastStatus === 404) { disabledModelMap.set(modelId, Date.now() + 3600 * 1000); continue; }
+      if (lastStatus === 429) {
+        slot.rateLimitCount++; __ugStage3State.metrics.rateLimitEvents++;
+        const ra = Number(gResp.headers.get("Retry-After") || 0);
+        const coolSec = ra > 0 ? Math.min(60, ra) : Math.min(60, 12 * Math.pow(2, Math.min(3, slot.consecutiveFailures - 1)));
+        const coolUntil = Date.now() + coolSec * 1000;
+        slot.cooldownUntil = coolUntil; keyCooldownMap.set(slot.slotId - 1, coolUntil);
+        continue;
+      }
+      if (lastStatus >= 500) {
+        slot.cooldownUntil = Date.now() + Math.min(45, 8 * Math.pow(2, Math.min(2, slot.consecutiveFailures - 1))) * 1000;
+        modelCooldownMap.set(modelId, Date.now() + 15000);
+        continue;
+      }
+      break;
+    } catch (err) {
+      clearTimeout(tm);
+      slot.inFlight = Math.max(0, slot.inFlight - 1);
+      slot.errorCount++; slot.consecutiveFailures++;
+      const msg = err && err.name === "AbortError" ? `Timeout after ${timeoutMs}ms` : __ugRedactWorkerSecrets(err && err.message ? err.message : err);
+      lastStatus = 504; lastError = `Slot #${slot.slotId} (${modelId}): ${msg}`;
+      slot.lastError = lastError;
+      slot.cooldownUntil = Date.now() + Math.min(30000, 6000 * slot.consecutiveFailures);
+      __ugStage3State.metrics.failedRequests++;
+    }
+  }
+  return { ok: false, status: lastStatus, error: __ugRedactWorkerSecrets(lastError), lastModelTried: lastModel, retriesUsed, latencyMs: Date.now() - tStart };
+}
+__name(__ugCallGeminiStage3Pool, "__ugCallGeminiStage3Pool");
+
+function __ugFixHindi(input) {
+  if (!input) return "";
+  const s = String(input).normalize("NFC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u200B-\u200F\uFEFF]/g, "");
+  if (!/[\u0900-\u097F]/.test(s) || /\[IMG_CODE:data:image\/|<table\b/i.test(s)) return s.trim();
+  return s
+    .replace(/([\u0915-\u0939\u0958-\u095F])\s+([\u093E-\u094C\u0943\u0944\u0945\u0947\u0948\u094B\u094C\u0902\u0901\u0903\u094D])/g, "$1$2")
+    .replace(/([\u0915-\u0939\u0958-\u095F]\u094D)\s+([\u0915-\u0939\u0958-\u095F])/g, "$1$2")
+    .replace(/[ \t]{2,}/g, " ").trim();
+}
+__name(__ugFixHindi, "__ugFixHindi");
+
+function __ugStripNoise(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .replace(/(?:^|\n)\s*(?:Roll\s*Number|Candidate\s*Name|Test\s*Center\s*Name|Community|Test\s*Date|Test\s*Time|Subject|Application\s*Photograph|Exam\s*Day\s*Photograph)\b[^\n]*/gi, "")
+    .replace(/Join\s*Tele(?:g)?ram\s*[\-–—:]*\s*Science\s*By\s*Neeraj\s*Sir/gi, "")
+    .replace(/\b(?:Question\s*ID|Option\s*[1-4]\s*ID|Chosen\s*Option|Status)\s*[:\-]?\s*[A-Za-z0-9\-]+/gi, "")
+    .replace(/\n{3,}/g, "\n\n").trim();
+}
+__name(__ugStripNoise, "__ugStripNoise");
+
+function __ugPipeTablesToHtml(text) {
+  if (!text || !String(text).includes("|")) return String(text || "");
+  const lines = String(text).split("\n"), out = [];
+  let rows = [];
+  const esc = (c) => String(c || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const flush = () => {
+    if (!rows.length) return;
+    if (rows.length === 1 && rows[0].length < 2) { out.push(rows[0].join(" | ")); rows = []; return; }
+    let html = '<div style="overflow-x:auto; margin:10px 0;"><table style="width:100%; border-collapse:collapse; border:2px solid #334155; background:#ffffff; font-size:0.92rem; text-align:center;">';
+    rows.forEach((cells, idx) => {
+      const bg = idx === 0 ? "background:#e0f2fe; font-weight:900; color:#0f172a;" : "background:#ffffff; font-weight:700; color:#1e293b;";
+      html += `<tr style="${bg}">${cells.map((c) => `<td style="border:1px solid #94a3b8; padding:8px 12px;">${esc(c)}</td>`).join("")}</tr>`;
+    });
+    html += "</table></div>";
+    out.push(html); rows = [];
+  };
+  for (const ln of lines) {
+    const t = ln.trim(), pipes = (t.match(/\|/g) || []).length;
+    if (pipes >= 2 && !/Question\s*ID|Option\s*1\s*ID|Chosen\s*Option/i.test(t) && !/^\|\s*हल\s*[ः:]/i.test(t)) {
+      const cells = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()).filter((c) => c !== "" || pipes >= 3);
+      if (cells.every((c) => /^[\-:\s]+$/.test(c))) continue;
+      if (cells.length >= 2) { rows.push(cells); continue; }
+    }
+    flush(); out.push(ln);
+  }
+  flush();
+  return out.join("\n");
+}
+__name(__ugPipeTablesToHtml, "__ugPipeTablesToHtml");
+
+function __ugNormAnswer(raw) {
+  const c = String(raw || "").trim().replace(/[\(\)\[\]\.\s]/g, "").toUpperCase();
+  return __UG_PDF_OPT_LETTERS.includes(c) ? c : (__UG_PDF_MAP_CODE[c] || "");
+}
+__name(__ugNormAnswer, "__ugNormAnswer");
+
+function __ugMatchSolutionAnswer(solText, options) {
+  if (!solText) return "";
+  const s = String(solText);
+  const m =
+    s.match(/(?:सही\s*(?:उत्तर|विकल्प)|Correct\s*(?:Answer|Option))\s*[:\-]?\s*(?:विकल्प|Option)?\s*\(?\s*([A-Da-d1-4\u0905-\u0926])\s*\)?/i) ||
+    s.match(/(?:विकल्प|Option|Ans(?:wer)?)\s*\(?\s*([A-Da-d1-4\u0905-\u0926])\s*\)?\s*(?:सही|correct|उत्तर|—|-)/i) ||
+    s.match(/(?:^|\n)\s*✅[^\n]*?\(\s*([A-Da-d1-4\u0905-\u0926])\s*\)/i);
+  if (m) return __ugNormAnswer(m[1]);
+  if (Array.isArray(options) && options.length === 4) {
+    const tail = s.slice(-140).toLowerCase();
+    const hits = [];
+    options.forEach((o, i) => {
+      const clean = String(o || "").trim().toLowerCase();
+      if (clean.length >= 2 && tail.includes(clean)) hits.push(i);
+    });
+    if (hits.length === 1) return __UG_PDF_OPT_LETTERS[hits[0]];
+  }
+  return "";
+}
+__name(__ugMatchSolutionAnswer, "__ugMatchSolutionAnswer");
+
+function __ugFormatBilingualOption(hiVal, enVal, fallbackVal) {
+  const h = __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(hiVal || "")));
+  const e = __ugCleanReadableMath(__ugStripNoise(enVal || ""));
+  const f = __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(fallbackVal || "")));
+  if (h && e) {
+    if (h.toLowerCase().replace(/\s+/g, "") === e.toLowerCase().replace(/\s+/g, "")) return h;
+    if (h.includes(" / ") && h.toLowerCase().includes(e.toLowerCase())) return h;
+    return `${h} / ${e}`;
+  }
+  return h || e || f || "";
+}
+__name(__ugFormatBilingualOption, "__ugFormatBilingualOption");
+
+function __ugSanitizeBbox(raw) {
+  if (!Array.isArray(raw) || raw.length !== 4) return null;
+  const nums = raw.map((v) => Math.max(0, Math.min(1000, Math.round(Number(v)))));
+  if (nums.some((n) => !Number.isFinite(n))) return null;
+  if (nums[2] - nums[0] < 25 || nums[3] - nums[1] < 25) return null;
+  return nums;
+}
+__name(__ugSanitizeBbox, "__ugSanitizeBbox");
+
+function __ugNormQuestion(rq, ctx) {
+  const questionHi = __ugFixHindi(__ugCleanReadableMath(__ugPipeTablesToHtml(__ugStripNoise(rq.questionHi || ""))));
+  const questionEn = __ugCleanReadableMath(__ugPipeTablesToHtml(__ugStripNoise(rq.questionEn || "")));
+  const rawOpts = Array.isArray(rq.options) ? rq.options : ["", "", "", ""];
+  const optionsHi = Array.isArray(rq.optionsHi) && rq.optionsHi.length === 4
+    ? rq.optionsHi.map((x, i) => __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(x || rawOpts[i] || ""))))
+    : [0, 1, 2, 3].map((i) => __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(rawOpts[i] || ""))));
+  const optionsEn = Array.isArray(rq.optionsEn) && rq.optionsEn.length === 4
+    ? rq.optionsEn.map((x, i) => __ugCleanReadableMath(__ugStripNoise(x || rawOpts[i] || "")))
+    : [0, 1, 2, 3].map((i) => __ugCleanReadableMath(__ugStripNoise(rawOpts[i] || "")));
+  const options = [0, 1, 2, 3].map((i) => __ugFormatBilingualOption(optionsHi[i], optionsEn[i], rawOpts[i]));
+
+  const solutionHi = __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(rq.solutionHi || "")));
+  const solutionEn = __ugCleanReadableMath(__ugStripNoise(rq.solutionEn || ""));
+  const fallbackSol = __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(rq.solution || "")));
+  const solution = (solutionHi && solutionEn)
+    ? `🇮🇳 [हिन्दी Master Solution]\n${solutionHi}\n\n🇬🇧 [English Master Solution]\n${solutionEn}`
+    : (solutionHi || solutionEn || fallbackSol);
+
+  const geminiAns = __ugNormAnswer(rq.answer);
+  const solAns = __ugMatchSolutionAnswer(solution, optionsEn);
+  const srcType = String(rq.answerEvidenceSource || "").trim();
+  const hasReliableSrc = Boolean(geminiAns && srcType && srcType !== "unverified");
+  const finalAns = hasReliableSrc ? geminiAns : solAns;
+  const finalSource = hasReliableSrc ? srcType : (solAns ? "solution_match" : "unverified");
+  const conflict = Boolean(hasReliableSrc && solAns && geminiAns !== solAns);
+  const rawConf = typeof rq.confidence === "number" ? Math.max(0, Math.min(1, rq.confidence)) : (finalAns ? 0.88 : 0.45);
+  const conf = conflict ? Math.min(rawConf, 0.65) : (finalAns ? rawConf : Math.min(rawConf, 0.45));
+
+  const reviewReasons = [];
+  if (!finalAns) reviewReasons.push("Unverified answer — manual review required.");
+  if (conflict) reviewReasons.push(`Conflicting evidence: model=${geminiAns}, solution=${solAns}`);
+  if (options.some((o) => !o)) reviewReasons.push("One or more options missing.");
+
+  const visualBbox = __ugSanitizeBbox(rq.visualBbox);
+  const img = rq.image || (rq.hasVisualAsset && ctx.croppedImages && ctx.croppedImages[0] ? ctx.croppedImages[0] : "");
+  if (rq.hasVisualAsset && !img && !visualBbox) reviewReasons.push("Visual diagram/graph detected; verify cropped image.");
+  const reviewRequired = Boolean(rq.reviewRequired || !finalAns || conflict || reviewReasons.length > 0 || conf < 0.8);
+
+  const cleanQNum = rq.questionNumber != null
+    ? String(rq.questionNumber).replace(/^(?:Q(?:uestion)?|प्र(?:श्न)?)\s*(?:No\.?|क्र\.?)?\s*[\.\-:]?\s*/i, "").trim()
+    : null;
+
+  return {
+    id: `cf_p${ctx.pageNumber || 1}_q${ctx.idx + 1}_${Date.now().toString(36)}`,
+    section: String(rq.section || ctx.section || "RRB ALP PYQ").trim(),
+    questionHi, questionEn, options,
+    optionsHi,
+    optionsEn,
+    answer: finalAns,
+    solutionHi: solutionHi || fallbackSol,
+    solutionEn,
+    solution,
+    image: img,
+    confidence: Number(conf.toFixed(3)), reviewRequired,
+    questionNumber: cleanQNum || null,
+    pageNumber: rq.pageNumber ?? ctx.pageNumber ?? 1,
+    hasVisualAsset: Boolean(rq.hasVisualAsset || img || visualBbox),
+    visualDescription: String(rq.visualDescription || "").trim(),
+    visualBbox: visualBbox || undefined,
+    answerEvidence: { source: finalSource, detail: String(rq.answerEvidenceDetail || (solAns ? `Matched option ${solAns} in solution` : "")) },
+    reviewReasons
+  };
+}
+__name(__ugNormQuestion, "__ugNormQuestion");
+
+function __ugExtractJsonFromGeminiBody(rawText) {
+  const data = JSON.parse(rawText);
+  const outText = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [])
+    .filter((p) => p && !p.thought && typeof p.text === "string")
+    .map((p) => p.text).join("").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const fb = outText.indexOf("{"), lb = outText.lastIndexOf("}");
+  return JSON.parse(fb !== -1 && lb > fb ? outText.slice(fb, lb + 1) : outText);
+}
+__name(__ugExtractJsonFromGeminiBody, "__ugExtractJsonFromGeminiBody");
+
+function __ugCanAccessJob(job, principal, requireAuth) {
+  if (!job) return false;
+  if (!requireAuth && !job.ownerUid) return true;
+  if (principal.isMaster) return true;
+  if (!principal.authenticated) return false;
+  return Boolean(job.ownerUid && job.ownerUid === principal.uid);
+}
+__name(__ugCanAccessJob, "__ugCanAccessJob");
+
+async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith("/api/pdf-extract/")) return null;
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: baseCorsHeaders });
+
+  await __ugHydrateStage3FromKv(env);
+  const requireAuth = String(env && env.REQUIRE_AUTH || "false").toLowerCase() === "true";
+  const principal = await __ugResolveCallerPrincipal(request, env);
+  if (principal.invalidToken) {
+    return jsonResp({ ok: false, error: "Unauthorized: " + principal.reason }, 401, baseCorsHeaders);
+  }
+
+  const keyInfo = await collectAll20Keys(env, request, null);
+  const keys = __ugSyncSlotsWithServerKeys(keyInfo);
+
+  // 1. Public Health Endpoint (zero secrets exposed)
+  if (url.pathname === "/api/pdf-extract/health" && request.method === "GET") {
+    const snap = __ugBuildSafePoolSnapshot();
+    return jsonResp({
+      ok: true, stage: 5, service: "cf-edge-pdf-extractor-stage5",
+      workerVersion: WORKER_VERSION, keySlotsConfigured: snap.configuredCount,
+      activeApiSlots: snap.activeSlotsEffective, readySlots: snap.readyCount,
+      coolingSlots: snap.coolingCount, quarantined403Keys: snap.quarantinedCount,
+      aizaKeysCount: keyInfo.aizaCount, aq2026KeysCount: keyInfo.aqCount,
+      kvEnabled: Boolean(env && env.PDF_EXTRACTOR_KV),
+      config: __ugStage3State.config, limits: STAGE3_LIMITS, models: SUB_1S_FAST_MODELS
+    }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+  }
+
+  // 2. Monitoring Status (filters jobs by owner principal)
+  if (url.pathname === "/api/pdf-extract/admin/status" && request.method === "GET") {
+    if (requireAuth && !principal.authenticated) {
+      return jsonResp({ ok: false, error: "Unauthorized — Admin authentication required." }, 401, baseCorsHeaders);
+    }
+    const pool = __ugBuildSafePoolSnapshot();
+    const visibleJobs = [...__ugStage3State.jobs.values()]
+      .filter((j) => __ugCanAccessJob(j, principal, requireAuth))
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 20);
+    return jsonResp({
+      ok: true, stage: 5, workerVersion: WORKER_VERSION,
+      config: __ugStage3State.config, limits: STAGE3_LIMITS,
+      metrics: __ugStage3State.metrics, pool, jobs: visibleJobs
+    }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+  }
+
+  // 3. Single Job Access with Strict Ownership Isolation
+  const singleJobMatch = url.pathname.match(/^\/api\/pdf-extract\/jobs\/([a-zA-Z0-9_-]{3,80})$/);
+  if (singleJobMatch && request.method === "GET") {
+    const jobId = singleJobMatch[1];
+    let job = __ugStage3State.jobs.get(jobId) || null;
+    if (!job && env && env.PDF_EXTRACTOR_KV) {
+      job = await env.PDF_EXTRACTOR_KV.get(`job:${jobId}:meta`, { type: "json" }).catch(() => null);
+    }
+    if (!job) return jsonResp({ ok: false, error: "Job not found." }, 404, baseCorsHeaders);
+    if (!__ugCanAccessJob(job, principal, true)) {
+      return jsonResp({ ok: false, error: "Forbidden: you are not authorized to access this job." }, 403, baseCorsHeaders);
+    }
+    return jsonResp({ ok: true, job }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+  }
+
+  if (url.pathname === "/api/pdf-extract/jobs" && request.method === "GET") {
+    if (requireAuth && !principal.authenticated) {
+      return jsonResp({ ok: false, error: "Unauthorized — Login required." }, 401, baseCorsHeaders);
+    }
+    const jobs = [...__ugStage3State.jobs.values()]
+      .filter((j) => __ugCanAccessJob(j, principal, requireAuth))
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 30);
+    return jsonResp({ ok: true, count: jobs.length, jobs }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+  }
+
+  if (request.method !== "POST") {
+    return jsonResp({ ok: false, error: "Method Not Allowed" }, 405, baseCorsHeaders);
+  }
+  if (requireAuth && !principal.authenticated) {
+    return jsonResp({ ok: false, error: "Unauthorized — Login required." }, 401, baseCorsHeaders);
+  }
+
+  const rawBodyText = await request.text();
+  if (!rawBodyText || !rawBodyText.trim()) return jsonResp({ ok: false, error: "Request body cannot be empty." }, 400, baseCorsHeaders);
+  if (rawBodyText.length > STAGE3_LIMITS.maxPayloadBytes) {
+    return jsonResp({ ok: false, error: "Request payload exceeds 12 MB Edge limit." }, 413, baseCorsHeaders);
+  }
+
+  let body;
+  try {
+    body = JSON.parse(rawBodyText);
+  } catch (e) {
+    return jsonResp({ ok: false, error: "Invalid JSON body." }, 400, baseCorsHeaders);
+  }
+
+  // 4. Admin Config Update
+  if (url.pathname === "/api/pdf-extract/admin/config") {
+    __ugStage3State.config = __ugSanitizeAdminConfig(body, __ugStage3State.config);
+    await __ugPersistStage3ToKv(env);
+    return jsonResp({ ok: true, config: __ugStage3State.config, limits: STAGE3_LIMITS }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+  }
+
+  // 5. Bulk Slot Controls
+  if (url.pathname === "/api/pdf-extract/admin/slots/bulk") {
+    const action = String(body.action || "").toLowerCase();
+    if (action === "enable_all") __ugStage3State.slots.forEach((s) => { if (s.configured) s.enabled = true; });
+    else if (action === "disable_all") __ugStage3State.slots.forEach((s) => { s.enabled = false; });
+    else if (action === "reset_cooldowns") {
+      __ugStage3State.slots.forEach((s) => {
+        s.cooldownUntil = 0; s.quarantinedUntil = 0; s.consecutiveFailures = 0; s.lastError = "";
+        keyCooldownMap.delete(s.slotId - 1); keyDead403Map.delete(s.slotId - 1);
+      });
+    } else return jsonResp({ ok: false, error: "Invalid bulk action." }, 400, baseCorsHeaders);
+    await __ugPersistStage3ToKv(env);
+    return jsonResp({ ok: true, action, pool: __ugBuildSafePoolSnapshot() }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+  }
+
+  // 6. Test Slot (1..20)
+  const testSlotMatch = url.pathname.match(/^\/api\/pdf-extract\/admin\/slots\/(\d+)\/test$/);
+  if (testSlotMatch) {
+    const slotId = __ugClampInt(testSlotMatch[1], 1, STAGE3_LIMITS.maxSlots, 0);
+    const slot = __ugStage3State.slots[slotId - 1];
+    const apiKey = keys[slotId - 1];
+    if (!slot || !apiKey) return jsonResp({ ok: false, slotId, error: `API Slot #${slotId} not configured.` }, 404, baseCorsHeaders);
+    const testModel = slot.modelOverride || String(body.model || SUB_1S_FAST_MODELS[0]);
+    const t0 = Date.now(), ctrl = new AbortController();
+    const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 12000);
+    try {
+      const samplePayload = buildFastPayloadForModel({
+        contents: [{ role: "user", parts: [{ text: 'Return ONLY JSON: {"ok":true}' }] }],
+        generationConfig: { responseMimeType: "application/json", maxOutputTokens: 24, temperature: 0 }
+      }, testModel, 64);
+      const gResp = await fetchGeminiWithVertexSmart(apiKey, slotId - 1, testModel, samplePayload, ":generateContent", ctrl.signal);
+      clearTimeout(tm);
+      const dt = Date.now() - t0;
+      if (gResp.ok) {
+        slot.cooldownUntil = 0; slot.quarantinedUntil = 0; slot.consecutiveFailures = 0;
+        slot.lastLatencyMs = dt; slot.lastModelUsed = testModel; slot.lastError = "";
+        keyCooldownMap.delete(slotId - 1); keyDead403Map.delete(slotId - 1);
+        return jsonResp({ ok: true, slotId, status: 200, model: testModel, latencyMs: dt, maskedKey: slot.maskedKey }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+      }
+      const errTxt = __ugRedactWorkerSecrets(await gResp.text().catch(() => ""));
+      slot.lastError = `Test HTTP ${gResp.status}: ${errTxt.slice(0, 120)}`;
+      if (gResp.status === 401 || gResp.status === 403) {
+        slot.quarantinedUntil = Date.now() + 6 * 3600 * 1000;
+        keyDead403Map.set(slotId - 1, slot.quarantinedUntil);
+      }
+      return jsonResp({ ok: false, slotId, status: gResp.status, model: testModel, latencyMs: dt, error: slot.lastError }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+    } catch (err) {
+      clearTimeout(tm);
+      return jsonResp({ ok: false, slotId, status: 504, error: __ugRedactWorkerSecrets(err && err.message || err) }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+    }
+  }
+
+  // 7. Update Single Slot (1..20)
+  const slotMatch = url.pathname.match(/^\/api\/pdf-extract\/admin\/slots\/(\d+)$/);
+  if (slotMatch) {
+    const slotId = __ugClampInt(slotMatch[1], 1, STAGE3_LIMITS.maxSlots, 0);
+    const slot = __ugStage3State.slots[slotId - 1];
+    if (!slot) return jsonResp({ ok: false, error: "Slot ID must be between 1 and 20." }, 400, baseCorsHeaders);
+    if (body.action === "reset") {
+      slot.cooldownUntil = 0; slot.quarantinedUntil = 0; slot.consecutiveFailures = 0; slot.lastError = "";
+      keyCooldownMap.delete(slotId - 1); keyDead403Map.delete(slotId - 1);
+    }
+    if (typeof body.enabled === "boolean") slot.enabled = body.enabled;
+    if (typeof body.label === "string" && body.label.trim()) slot.label = body.label.trim().slice(0, 48);
+    if (body.rpmLimit !== undefined) slot.rpmLimit = __ugClampInt(body.rpmLimit, STAGE3_LIMITS.minPerKeyRpm, STAGE3_LIMITS.maxPerKeyRpm, slot.rpmLimit);
+    if (body.maxConcurrency !== undefined) slot.maxConcurrency = __ugClampInt(body.maxConcurrency, STAGE3_LIMITS.minPerKeyConcurrency, STAGE3_LIMITS.maxPerKeyConcurrency, slot.maxConcurrency);
+    if (typeof body.modelOverride === "string") slot.modelOverride = body.modelOverride.trim().slice(0, 48);
+    await __ugPersistStage3ToKv(env);
+    return jsonResp({ ok: true, slotId, pool: __ugBuildSafePoolSnapshot() }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+  }
+
+  // 8. Job Checkpoint (binds ownerUid so other users cannot hijack or read it)
+  if (url.pathname === "/api/pdf-extract/jobs/checkpoint") {
+    const jobId = String(body.jobId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!jobId) return jsonResp({ ok: false, error: "Valid jobId is required." }, 400, baseCorsHeaders);
+    const existing = __ugStage3State.jobs.get(jobId);
+    if (existing && !__ugCanAccessJob(existing, principal, Boolean(existing.ownerUid))) {
+      return jsonResp({ ok: false, error: "Forbidden: cannot overwrite another user's job." }, 403, baseCorsHeaders);
+    }
+    const record = {
+      jobId,
+      ownerUid: existing ? existing.ownerUid : (principal.uid || ""),
+      fileName: String(body.fileName || "document.pdf").slice(0, 140),
+      section: String(body.section || "RRB ALP PYQ").slice(0, 80),
+      status: String(body.status || "running").slice(0, 32),
+      totalPages: __ugClampInt(body.totalPages, 0, STAGE3_LIMITS.maxPagesPerDoc, 0),
+      pagesProcessed: __ugClampInt(body.pagesProcessed, 0, STAGE3_LIMITS.maxPagesPerDoc, 0),
+      questionsExtracted: __ugClampInt(body.questionsExtracted, 0, 10000, 0),
+      failedPages: Array.isArray(body.failedPages) ? body.failedPages.slice(0, 200) : [],
+      workerCount: __ugClampInt(body.workerCount, STAGE3_LIMITS.minWorkers, STAGE3_LIMITS.maxWorkers, __ugStage3State.config.workerCount),
+      updatedAt: Date.now()
+    };
+    __ugStage3State.jobs.set(jobId, record);
+    if (env && env.PDF_EXTRACTOR_KV) {
+      try { await env.PDF_EXTRACTOR_KV.put(`job:${jobId}:meta`, JSON.stringify(record), { expirationTtl: 86400 * 7 }); } catch (e) {}
+    }
+    return jsonResp({ ok: true, job: record }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
+  }
+
+  if (body.adminConfig && typeof body.adminConfig === "object") {
+    __ugStage3State.config = __ugSanitizeAdminConfig(body.adminConfig, __ugStage3State.config);
+  }
+  if (body.slotOverrides) {
+    __ugApplyClientSlotOverrides(body.slotOverrides);
+  }
+  if (__ugStage3State.config.paused) {
+    return jsonResp({ ok: false, paused: true, error: "Processing is currently paused by Administrator." }, 423, baseCorsHeaders);
+  }
+  if (!keys.length) return jsonResp({ ok: false, error: "No Gemini API keys configured in Worker." }, 500, baseCorsHeaders);
+
+  const pinHdr = request.headers.get("X-UG-Key-Index");
+  const preferredSlotId = body.preferredSlotId
+    ? __ugClampInt(body.preferredSlotId, 1, STAGE3_LIMITS.maxSlots, null)
+    : (pinHdr !== null && /^\d+$/.test(pinHdr.trim()) ? __ugClampInt(Number(pinHdr.trim()) + 1, 1, STAGE3_LIMITS.maxSlots, null) : null);
+
+  // 9. Stage 5 Quota-Aware PDF Page / Batch Extraction (Strictly Validated)
+  if (url.pathname === "/api/pdf-extract/page") {
+    const pageNumber = Number(body.pageNumber || 1);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > STAGE3_LIMITS.maxPagesPerDoc) {
+      return jsonResp({ ok: false, error: "Invalid pageNumber (must be integer 1..1000)." }, 400, baseCorsHeaders);
+    }
+    const languageMode = String(body.languageMode || "bilingual").toLowerCase();
+    if (!STAGE3_LIMITS.allowedLanguages.includes(languageMode)) {
+      return jsonResp({ ok: false, error: "Invalid languageMode (use hi, en, or bilingual)." }, 400, baseCorsHeaders);
+    }
+    const extractionQuality = String(body.extractionQuality || __ugStage3State.config.extractionQuality || "balanced").toLowerCase();
+    if (!STAGE3_LIMITS.allowedQualities.includes(extractionQuality)) {
+      return jsonResp({ ok: false, error: "Invalid extractionQuality (use fast, balanced, or high)." }, 400, baseCorsHeaders);
+    }
+    const hasContent = Boolean(
+      (body.pageTextWithMarkers && String(body.pageTextWithMarkers).trim()) ||
+      body.pdfChunkBase64 ||
+      body.pageImageBase64 ||
+      (Array.isArray(body.pageImages) && body.pageImages.length > 0)
+    );
+    if (!hasContent) {
+      return jsonResp({ ok: false, error: "Request must include pageTextWithMarkers, pdfChunkBase64, or pageImage(s)." }, 400, baseCorsHeaders);
+    }
+
+    try {
+      const pageNumbers = Array.isArray(body.pageNumbers) ? body.pageNumbers.slice(0, STAGE3_LIMITS.maxBatchSize) : [pageNumber];
+      const section = String(body.section || "RRB ALP PYQ").trim().slice(0, 80);
+
+      const parts = [
+        {
+          text: [
+            `Extract all exam questions from Page(s) ${pageNumbers.join(", ")} (Section: ${section}, LanguageMode: ${languageMode}, Quality: ${extractionQuality}).`,
+            body.pageTextWithMarkers ? `PDF.js markers & text:\n${String(body.pageTextWithMarkers).slice(0, 60000)}` : ""
+          ].filter(Boolean).join("\n\n")
+        }
+      ];
+
+      if (body.pdfChunkBase64) {
+        parts.push({ inline_data: { mime_type: "application/pdf", data: String(body.pdfChunkBase64) } });
+      } else if (Array.isArray(body.pageImages) && body.pageImages.length) {
+        body.pageImages.slice(0, STAGE3_LIMITS.maxBatchSize).forEach((imgObj) => {
+          const clean = String(imgObj.base64 || imgObj).replace(/^data:image\/[a-zA-Z0-9+.\-]+;base64,/, "");
+          if (clean) parts.push({ inline_data: { mime_type: imgObj.mime || "image/jpeg", data: clean } });
+        });
+      } else if (body.pageImageBase64) {
+        const clean = String(body.pageImageBase64).replace(/^data:image\/[a-zA-Z0-9+.\-]+;base64,/, "");
+        parts.push({ inline_data: { mime_type: body.pageImageMime || "image/jpeg", data: clean } });
+      }
+
+      const geminiPayload = {
+        system_instruction: { parts: [{ text: __UG_PDF_SYSTEM_PROMPT }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          temperature: extractionQuality === "high" ? 0.05 : 0.1,
+          responseMimeType: "application/json",
+          maxOutputTokens: extractionQuality === "fast" ? 4096 : 8192
+        }
+      };
+
+      const res = await __ugCallGeminiStage3Pool(keys, geminiPayload, {
+        preferredSlotId,
+        requestedModel: String(body.model || "").trim(),
+        maxRetries: body.maxRetries,
+        timeoutMs: body.requestTimeoutMs,
+        extractionQuality
+      });
+
+      if (!res.ok) {
+        return jsonResp({
+          ok: false,
+          error: __ugRedactWorkerSecrets(res.error || "Gemini extraction failed"),
+          status: res.status || 503,
+          retriesUsed: res.retriesUsed || 0,
+          retryAfterSec: res.retryAfterSec || 4,
+          pool: __ugBuildSafePoolSnapshot()
+        }, res.status || 503, baseCorsHeaders, res.retryAfterSec ? { "Retry-After": String(res.retryAfterSec) } : {});
+      }
+
+      const parsed = __ugExtractJsonFromGeminiBody(res.bodyText);
+      const rawQs = Array.isArray(parsed && parsed.questions) ? parsed.questions : [];
+      const croppedImages = Array.isArray(body.croppedImages) ? body.croppedImages : [];
+      let cropIdx = 0;
+
+      const questions = rawQs.map((rq, idx) =>
+        __ugNormQuestion(rq, {
+          section: (parsed && parsed.pageSection) || section,
+          pageNumber: rq.pageNumber || pageNumber,
+          idx,
+          croppedImages: rq.hasVisualAsset && cropIdx < croppedImages.length ? [croppedImages[cropIdx++]] : []
+        })
+      );
+
+      return jsonResp({
+        ok: true,
+        pageNumber,
+        pageNumbers,
+        modelUsed: res.modelId,
+        slotId: res.slotId,
+        keySlot: `${res.slotId}/${res.totalKeys}`,
+        retriesUsed: res.retriesUsed,
+        latencyMs: res.latencyMs,
+        count: questions.length,
+        questions,
+        metrics: __ugStage3State.metrics
+      }, 200, baseCorsHeaders, {
+        "Cache-Control": "no-store",
+        "X-UG-Model-Used": res.modelId,
+        "X-UG-Key-Slot": `${res.slotId}/${res.totalKeys}`,
+        "X-UG-Latency-Ms": String(res.latencyMs)
+      });
+    } catch (err) {
+      return jsonResp({ ok: false, error: __ugRedactWorkerSecrets(err && err.message ? err.message : err) }, 500, baseCorsHeaders);
+    }
+  }
+
+  // 10. Parallel 20-Key Turbo Master Solver (Bilingual HI + EN Options & Detailed + Short Trick) + Review Auto-Complete
+  if (url.pathname === "/api/pdf-extract/translate-solve" || url.pathname === "/api/pdf-extract/master-solve") {
+    const qs = Array.isArray(body.questions) ? body.questions : [];
+    if (!qs.length || qs.length > 25) {
+      return jsonResp({ ok: false, error: "questions array must contain between 1 and 25 items per batch." }, 400, baseCorsHeaders);
+    }
+    const targetMode = String(body.targetMode || "bilingual").toLowerCase();
+    if (!STAGE3_LIMITS.allowedLanguages.includes(targetMode)) {
+      return jsonResp({ ok: false, error: "Invalid targetMode." }, 400, baseCorsHeaders);
+    }
+    const taskMode = String(body.taskMode || "master_solve").toLowerCase();
+    const verifyReview = body.verifyReview !== false;
+    const includeShortTrick = body.includeShortTrick !== false;
+
+    try {
+      const compactInput = qs.slice(0, 10).map((q) => ({
+        id: q.id,
+        questionHi: q.questionHi || "",
+        questionEn: q.questionEn || "",
+        options: Array.isArray(q.options) ? q.options : ["", "", "", ""],
+        optionsHi: Array.isArray(q.optionsHi) ? q.optionsHi : undefined,
+        optionsEn: Array.isArray(q.optionsEn) ? q.optionsEn : undefined,
+        answer: q.answer || "",
+        reviewRequired: Boolean(q.reviewRequired || !q.answer),
+        hasVisualAsset: Boolean(q.hasVisualAsset || q.image),
+        solution: q.solution || ""
+      }));
+
+      const masterRules = [
+        `You are India's Top RRB/SSC Exam Master Teacher & Bilingual Solver Engine (Mode: ${taskMode}, Language: ${targetMode}).`,
+        "For EVERY question in INPUT, follow ALL rules strictly:",
+        "1. BILINGUAL QUESTIONS & OPTIONS (MANDATORY): Ensure `questionHi` is natural pure Hindi and `questionEn` is clean English. ALWAYS return BOTH `optionsHi` (4 items translated to natural Hindi, e.g. `[\"पूर्व\",\"उत्तर\",\"दक्षिण\",\"पश्चिम\"]`) AND `optionsEn` (4 items in clean English, e.g. `[\"East\",\"North\",\"South\",\"West\"]`). Keep pure numbers/currency identical in both (e.g. `₹2400`). Preserve HTML <table> markup verbatim. Use clean plain text for numbers/percents (NO $10\\%$ LaTeX wrappers).",
+        verifyReview
+          ? "2. ANSWER VERIFICATION (CRITICAL): If input `answer` is already A/B/C/D and `reviewRequired` is false, keep `verifiedAnswer` equal to input `answer`. If input `answer` is empty (\"\") or `reviewRequired` is true, SOLVE the question rigorously step-by-step and return `verifiedAnswer` as a SINGLE letter \"A\", \"B\", \"C\", or \"D\" matching the exact computed/factual option, `verificationConfidence` (0.90-0.99 when mathematically/factually certain; <=0.55 ONLY if genuinely unsolvable due to a missing figure/diagram), and `verificationReason`. Never randomly guess."
+          : "2. Preserve existing verified answer keys strictly.",
+        taskMode === "translate"
+          ? "3. Focus on crisp Hindi & English bilingual translation for `questionHi`, `questionEn`, `optionsHi`, `optionsEn`, `solutionHi`, and `solutionEn`."
+          : (includeShortTrick
+              ? "3. BILINGUAL MASTER APPROACH SOLUTIONS (MANDATORY — BOTH `solutionHi` AND `solutionEn`): Return BOTH:\n- `solutionHi` (in clear Hindi):\n📌 अवधारणा / सूत्र: <core formula/rule>\n📝 विस्तृत हल:\n<step-by-step calculation/logic>\n⚡ शॉर्ट ट्रिक (Master Approach): <5-10 sec shortcut/ratio/elimination trick>\n✅ सही उत्तर: विकल्प (<A/B/C/D>) — <exact option>\n- `solutionEn` (in clear English):\n📌 Concept / Formula: <core formula/rule>\n📝 Detailed Solution:\n<step-by-step calculation/logic>\n⚡ Short Trick (Master Approach): <5-10 sec shortcut/ratio/elimination trick>\n✅ Correct Answer: Option (<A/B/C/D>) — <exact option>"
+              : "3. Return step-by-step solutions in BOTH `solutionHi` (Hindi) and `solutionEn` (English)."),
+        "Return STRICT JSON ONLY: {\"items\":[{\"id\":\"\",\"questionHi\":\"\",\"questionEn\":\"\",\"optionsHi\":[\"\",\"\",\"\",\"\"],\"optionsEn\":[\"\",\"\",\"\",\"\"],\"verifiedAnswer\":\"\",\"verificationConfidence\":0.96,\"verificationReason\":\"\",\"solutionHi\":\"\",\"solutionEn\":\"\"}]}",
+        "INPUT:\n" + JSON.stringify(compactInput)
+      ].join("\n");
+
+      const res = await __ugCallGeminiStage3Pool(keys, {
+        contents: [{ role: "user", parts: [{ text: masterRules }] }],
+        generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 8192 }
+      }, {
+        preferredSlotId,
+        requestedModel: String(body.model || "").trim(),
+        maxRetries: body.maxRetries,
+        timeoutMs: body.requestTimeoutMs,
+        extractionQuality: body.extractionQuality || (taskMode === "complete_review" ? "high" : "balanced")
+      });
+
+      if (!res.ok) {
+        return jsonResp({ ok: false, error: res.error || "Master solve failed", status: res.status }, res.status || 503, baseCorsHeaders);
+      }
+
+      const parsed = __ugExtractJsonFromGeminiBody(res.bodyText);
+      const map = new Map((Array.isArray(parsed && parsed.items) ? parsed.items : []).map((it) => [String(it.id), it]));
+
+      const updated = qs.map((q) => {
+        const tr = map.get(String(q.id));
+        if (!tr) return q;
+
+        const cleanHi = __ugFixHindi(__ugCleanReadableMath(__ugPipeTablesToHtml(tr.questionHi || q.questionHi || "")));
+        const cleanEn = __ugCleanReadableMath(__ugPipeTablesToHtml(tr.questionEn || q.questionEn || ""));
+        const baseOpts = Array.isArray(q.options) ? q.options : ["", "", "", ""];
+        const cleanOptsHi = Array.isArray(tr.optionsHi) && tr.optionsHi.length === 4
+          ? tr.optionsHi.map((o, i) => __ugFixHindi(__ugCleanReadableMath(o || (q.optionsHi && q.optionsHi[i]) || baseOpts[i] || "")))
+          : (Array.isArray(q.optionsHi) && q.optionsHi.length === 4 ? q.optionsHi : baseOpts.map((o) => __ugFixHindi(__ugCleanReadableMath(o))));
+        const cleanOptsEn = Array.isArray(tr.optionsEn) && tr.optionsEn.length === 4
+          ? tr.optionsEn.map((o, i) => __ugCleanReadableMath(o || (q.optionsEn && q.optionsEn[i]) || baseOpts[i] || ""))
+          : (Array.isArray(q.optionsEn) && q.optionsEn.length === 4 ? q.optionsEn : baseOpts.map((o) => __ugCleanReadableMath(o)));
+        const mergedBilingualOpts = [0, 1, 2, 3].map((i) => __ugFormatBilingualOption(cleanOptsHi[i], cleanOptsEn[i], baseOpts[i]));
+
+        const cleanSolHi = __ugFixHindi(__ugCleanReadableMath(tr.solutionHi || tr.solution || q.solutionHi || ""));
+        const cleanSolEn = __ugCleanReadableMath(tr.solutionEn || q.solutionEn || "");
+        const mergedSol = (cleanSolHi && cleanSolEn)
+          ? `🇮🇳 [हिन्दी Master Solution]\n${cleanSolHi}\n\n🇬🇧 [English Master Solution]\n${cleanSolEn}`
+          : (cleanSolHi || cleanSolEn || __ugFixHindi(__ugCleanReadableMath(q.solution || "")));
+
+        let nextAnswer = __ugNormAnswer(q.answer);
+        let nextReview = Boolean(q.reviewRequired);
+        let nextConf = Number(q.confidence || 0.45);
+        let nextEvidence = q.answerEvidence || { source: "unverified", detail: "" };
+        let nextReasons = Array.isArray(q.reviewReasons) ? q.reviewReasons : [];
+
+        if (verifyReview && (!nextAnswer || nextReview)) {
+          const solvedAns =
+            __ugNormAnswer(tr.verifiedAnswer) ||
+            __ugMatchSolutionAnswer(cleanSolHi, cleanOptsHi) ||
+            __ugMatchSolutionAnswer(cleanSolEn, cleanOptsEn);
+          const solvedConf = typeof tr.verificationConfidence === "number"
+            ? Math.max(0, Math.min(1, tr.verificationConfidence))
+            : (solvedAns ? 0.94 : 0.45);
+          const hasAll4 = mergedBilingualOpts.length === 4 && mergedBilingualOpts.every((o) => String(o || "").trim());
+
+          if (solvedAns && solvedConf >= 0.80) {
+            nextAnswer = solvedAns;
+            nextConf = Number(Math.max(nextConf, solvedConf).toFixed(3));
+            nextEvidence = {
+              source: "ai_master_verified",
+              detail: String(tr.verificationReason || `Verified via Bilingual Master Solver (Option ${solvedAns})`)
+            };
+            if (hasAll4 && !q.isDuplicate) {
+              nextReview = false;
+              nextReasons = [];
+            }
+          }
+        }
+
+        return Object.assign({}, q, {
+          questionHi: cleanHi,
+          questionEn: cleanEn,
+          options: mergedBilingualOpts,
+          optionsHi: cleanOptsHi,
+          optionsEn: cleanOptsEn,
+          answer: nextAnswer,
+          confidence: nextConf,
+          reviewRequired: nextReview,
+          answerEvidence: nextEvidence,
+          reviewReasons: nextReasons,
+          solutionHi: cleanSolHi,
+          solutionEn: cleanSolEn,
+          solution: mergedSol
+        });
+      });
+
+      return jsonResp(
+        {
+          ok: true,
+          taskMode,
+          modelUsed: res.modelId,
+          slotId: res.slotId,
+          keySlot: `${res.slotId}/${res.totalKeys}`,
+          retriesUsed: res.retriesUsed,
+          latencyMs: res.latencyMs,
+          count: updated.length,
+          questions: updated
+        },
+        200,
+        baseCorsHeaders,
+        {
+          "Cache-Control": "no-store",
+          "X-UG-Model-Used": res.modelId,
+          "X-UG-Key-Slot": `${res.slotId}/${res.totalKeys}`
+        }
+      );
+    } catch (err) {
+      return jsonResp({ ok: false, error: __ugRedactWorkerSecrets(err && err.message ? err.message : err) }, 500, baseCorsHeaders);
+    }
+  }
+
+  return jsonResp({ ok: false, error: "Route not found" }, 404, baseCorsHeaders);
+}
+__name(handlePdfExtractorRoutes, "handlePdfExtractorRoutes");
+// ==================== END STAGE 5 FINAL PDF EXTRACTOR WORKER MODULE ====================
+var worker_default = {
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request);
-
     try {
       const url = new URL(request.url);
       const pathname = url.pathname || "/";
-
-      // 0. Same-Origin Firebase Auth Reverse Proxy (/__/auth/* & /__/firebase/*)
       if (pathname.startsWith("/__/auth/") || pathname.startsWith("/__/firebase/")) {
         return await handleFirebaseAuthReverseProxy(request, env, url);
       }
-
+      // ✅ STAGE 2 PDF EXTRACTOR ROUTE HOOK:
+      if (pathname.startsWith("/api/pdf-extract/")) {
+        return await handlePdfExtractorRoutes(request, env, corsHeaders);
+      }
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: corsHeaders });
       }
-
-      const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_PROJECT_ID).trim();
-
-      // ==================== GET ROUTES ====================
+      const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
       if (request.method === "GET") {
         if (pathname.startsWith("/fs/")) return await handleEdgeFirestore(request, env, ctx, url, corsHeaders);
-
         if (pathname === "/diagnose-shield" || pathname === "/api/diagnose-shield") {
           const [fullDiag, stuDiag] = await Promise.all([
             loadVerifiedShieldBundle(env, url.searchParams.get("key"), "full"),
             loadVerifiedShieldBundle(env, url.searchParams.get("key"), "student")
           ]);
-          const safeFull = Object.assign({}, fullDiag); delete safeFull.cssText; delete safeFull.jsCode;
-          const safeStu = Object.assign({}, stuDiag); delete safeStu.cssText; delete safeStu.jsCode;
+          const safeFull = Object.assign({}, fullDiag);
+          delete safeFull.cssText;
+          delete safeFull.jsCode;
+          const safeStu = Object.assign({}, stuDiag);
+          delete safeStu.cssText;
+          delete safeStu.jsCode;
           const fullBytes = (fullDiag.cssBytes || 0) + (fullDiag.jsBytes || 0);
           const stuBytes = (stuDiag.cssBytes || 0) + (stuDiag.jsBytes || 0);
-          const savedPct = fullBytes > 0 && stuDiag.ok && !stuDiag.fallbackToFull
-            ? Math.max(0, Math.round(((fullBytes - stuBytes) / fullBytes) * 100))
-            : 0;
+          const savedPct = fullBytes > 0 && stuDiag.ok && !stuDiag.fallbackToFull ? Math.max(0, Math.round((fullBytes - stuBytes) / fullBytes * 100)) : 0;
           return jsonResp(
             Object.assign({}, safeFull, {
               studentLiteReady: !!(stuDiag.ok && !stuDiag.fallbackToFull),
@@ -1580,14 +2721,12 @@ export default {
             { "Cache-Control": "no-store" }
           );
         }
-
         if (pathname === "/shield-bundle" || pathname === "/api/shield-bundle") {
           const reqTier = (url.searchParams.get("tier") || "full").toLowerCase() === "student" ? "student" : "full";
           const reqVer = String(url.searchParams.get("v") || "").replace(/[^0-9]/g, "");
           const bypass = url.searchParams.has("t") || url.searchParams.has("fresh") || !reqVer;
           const cache = typeof caches !== "undefined" ? caches.default : null;
           const cacheKey = new Request("https://ug-edge-cache.internal/shield-v71/" + projectId + "/" + reqTier + "/v" + reqVer, { method: "GET" });
-
           if (!bypass && cache) {
             try {
               const hit = await cache.match(cacheKey);
@@ -1597,9 +2736,9 @@ export default {
                 h.set("X-UG-Edge-Cache", "HIT");
                 return new Response(hit.body, { status: hit.status, headers: h });
               }
-            } catch (e) {}
+            } catch (e) {
+            }
           }
-
           const sh = await loadVerifiedShieldBundle(env, url.searchParams.get("key"), reqTier);
           if (!sh.ok) {
             return jsonResp(
@@ -1609,13 +2748,17 @@ export default {
               { "Cache-Control": "no-store" }
             );
           }
-
           const isVersionExact = !!(reqVer && String(sh.shieldVersion) === reqVer && !sh.fallbackToFull);
           const response = jsonResp(
             {
-              ok: true, tier: sh.tier, fallbackToFull: Boolean(sh.fallbackToFull),
-              workerVersion: WORKER_VERSION, shieldVersion: sh.shieldVersion,
-              totalFeaturesCount: sh.totalFeaturesCount, cssText: sh.cssText, jsCode: sh.jsCode
+              ok: true,
+              tier: sh.tier,
+              fallbackToFull: Boolean(sh.fallbackToFull),
+              workerVersion: WORKER_VERSION,
+              shieldVersion: sh.shieldVersion,
+              totalFeaturesCount: sh.totalFeaturesCount,
+              cssText: sh.cssText,
+              jsCode: sh.jsCode
             },
             200,
             corsHeaders,
@@ -1627,13 +2770,15 @@ export default {
             }
           );
           if (isVersionExact && cache && ctx && typeof ctx.waitUntil === "function") {
-            try { ctx.waitUntil(cache.put(cacheKey, response.clone())); } catch (e) {}
+            try {
+              ctx.waitUntil(cache.put(cacheKey, response.clone()));
+            } catch (e) {
+            }
           }
           return response;
         }
-
         if (pathname === "/health" || pathname === "/api/health") {
-          const [keyInfo, sa, s2f, s2fTpl, sf2, sm9, rsd, brv, soFlag] = await Promise.all([
+          const [keyInfo2, sa, s2f, s2fTpl, sf2, sm9, rsd, brv, soFlag] = await Promise.all([
             collectAll20Keys(env, null, null),
             loadFirebaseServiceAccount(env),
             resolveEnvString(env && env.SMS_2FACTOR_API_KEY),
@@ -1645,16 +2790,25 @@ export default {
             resolveEnvString(env && env.SAME_ORIGIN_GOOGLE_AUTH)
           ]);
           const lb = {};
-          modelSpeedMap.forEach((v, k) => { lb[k] = v + "ms"; });
+          modelSpeedMap.forEach((v, k) => {
+            lb[k] = v + "ms";
+          });
           const now = Date.now();
           let quarantined403 = 0;
-          keyDead403Map.forEach((exp) => { if (exp > now) quarantined403++; });
-          const mobileProvider = s2f ? "2Factor.in" : (sf2 ? "Fast2SMS" : (sm9 ? "MSG91" : "NOT_CONFIGURED"));
-          const emailProvider = rsd ? "Resend" : (brv ? "Brevo" : "NOT_CONFIGURED");
+          keyDead403Map.forEach((exp) => {
+            if (exp > now) quarantined403++;
+          });
+          const mobileProvider = s2f ? "2Factor.in" : sf2 ? "Fast2SMS" : sm9 ? "MSG91" : "NOT_CONFIGURED";
+          const emailProvider = rsd ? "Resend" : brv ? "Brevo" : "NOT_CONFIGURED";
           return jsonResp(
             {
-              ok: true, healthy: true, status: "ok", version: WORKER_VERSION, workerHost: url.host,
-              cors: "ENABLED", assetsBound: !!(env && env.ASSETS),
+              ok: true,
+              healthy: true,
+              status: "ok",
+              version: WORKER_VERSION,
+              workerHost: url.host,
+              cors: "ENABLED",
+              assetsBound: !!(env && env.ASSETS),
               firebaseServiceAccountReady: !!sa,
               mobileOtpReady: !!(sa && mobileProvider !== "NOT_CONFIGURED"),
               mobileOtpProvider: mobileProvider,
@@ -1663,14 +2817,29 @@ export default {
               emailOtpReady: !!(sa && emailProvider !== "NOT_CONFIGURED"),
               emailOtpProvider: emailProvider,
               sameOriginGoogleAuthReady: String(soFlag || "").trim().toLowerCase() === "true",
-              keys: keyInfo.keys.length, configuredServerKeys: keyInfo.keys.length,
+              keys: keyInfo2.keys.length,
+              configuredServerKeys: keyInfo2.keys.length,
               quarantined403Keys: quarantined403,
-              aizaKeysCount: keyInfo.aizaCount, aq2026KeysCount: keyInfo.aqCount,
+              aizaKeysCount: keyInfo2.aizaCount,
+              aq2026KeysCount: keyInfo2.aqCount,
               sub1sFastModels: SUB_1S_FAST_MODELS,
               routes: [
-                "/__/auth/*", "/auth/send-otp", "/auth/verify-otp", "/auth/send-email-otp", "/auth/verify-email-otp",
-                "/diagnose-shield", "/shield-bundle?tier=student", "/shield-bundle?tier=full",
-                "/gt-ultra", "/studio-page", "/micro-q", "/stream", "/fs/", "/health", "/speed-20key", "/check-20keys"
+                "/__/auth/*",
+                "/auth/send-otp",
+                "/auth/verify-otp",
+                "/auth/send-email-otp",
+                "/auth/verify-email-otp",
+                "/diagnose-shield",
+                "/shield-bundle?tier=student",
+                "/shield-bundle?tier=full",
+                "/gt-ultra",
+                "/studio-page",
+                "/micro-q",
+                "/stream",
+                "/fs/",
+                "/health",
+                "/speed-20key",
+                "/check-20keys"
               ],
               speedLeaderboard: lb
             },
@@ -1679,21 +2848,23 @@ export default {
             { "Cache-Control": "no-store" }
           );
         }
-
-        // ✅ नया /check-20keys स्कैनर: सभी 20 Keys को एक साथ चेक कर खराब (403) Keys तुरंत अलग करता है
         if (pathname === "/check-20keys" || pathname === "/api/check-20keys") {
-          const keyInfo = await collectAll20Keys(env, null, null);
-          if (!keyInfo.keys.length) return jsonResp({ ok: false, error: "No Gemini API Keys found" }, 500, corsHeaders);
+          const keyInfo2 = await collectAll20Keys(env, null, null);
+          if (!keyInfo2.keys.length) return jsonResp({ ok: false, error: "No Gemini API Keys found" }, 500, corsHeaders);
           const testModel = url.searchParams.get("model") || "gemini-3.5-flash-lite";
           const samplePayload = buildFastPayloadForModel({
             contents: [{ role: "user", parts: [{ text: 'Return ONLY JSON: {"ok":true}' }] }],
             generationConfig: { responseMimeType: "application/json", maxOutputTokens: 24, temperature: 0 }
           }, testModel, 64);
-
-          const results = await Promise.all(keyInfo.keys.map(async (apiKey, idx) => {
+          const results = await Promise.all(keyInfo2.keys.map(async (apiKey, idx) => {
             const t0 = Date.now();
             const ctrl = new AbortController();
-            const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 9000);
+            const tm = setTimeout(() => {
+              try {
+                ctrl.abort();
+              } catch (e) {
+              }
+            }, 9e3);
             try {
               const gResp = await fetchGeminiWithVertexSmart(apiKey, idx, testModel, samplePayload, ":generateContent", ctrl.signal);
               clearTimeout(tm);
@@ -1701,19 +2872,18 @@ export default {
               if (gResp.ok) {
                 keyDead403Map.delete(idx);
                 keyCooldownMap.delete(idx);
-                return { slot: idx + 1, envName: keyInfo.meta[idx].envName, mask: keyInfo.meta[idx].mask, ok: true, status: 200, latencyMs: dt };
+                return { slot: idx + 1, envName: keyInfo2.meta[idx].envName, mask: keyInfo2.meta[idx].mask, ok: true, status: 200, latencyMs: dt };
               }
               const errTxt = await gResp.text().catch(() => "");
               if (gResp.status === 401 || gResp.status === 403) {
-                keyDead403Map.set(idx, Date.now() + 6 * 3600 * 1000);
+                keyDead403Map.set(idx, Date.now() + 6 * 3600 * 1e3);
               }
-              return { slot: idx + 1, envName: keyInfo.meta[idx].envName, mask: keyInfo.meta[idx].mask, ok: false, status: gResp.status, latencyMs: dt, note: errTxt.slice(0, 110) };
+              return { slot: idx + 1, envName: keyInfo2.meta[idx].envName, mask: keyInfo2.meta[idx].mask, ok: false, status: gResp.status, latencyMs: dt, note: errTxt.slice(0, 110) };
             } catch (e) {
               clearTimeout(tm);
-              return { slot: idx + 1, envName: keyInfo.meta[idx].envName, mask: keyInfo.meta[idx].mask, ok: false, status: 503, latencyMs: Date.now() - t0, note: String(e && e.message || e) };
+              return { slot: idx + 1, envName: keyInfo2.meta[idx].envName, mask: keyInfo2.meta[idx].mask, ok: false, status: 503, latencyMs: Date.now() - t0, note: String(e && e.message || e) };
             }
           }));
-
           const working = results.filter((r) => r.ok);
           const dead403 = results.filter((r) => r.status === 401 || r.status === 403);
           return jsonResp(
@@ -1733,57 +2903,51 @@ export default {
             { "Cache-Control": "no-store" }
           );
         }
-
         if (pathname === "/speed-20key" || pathname === "/test-live") {
-          const keyInfo = await collectAll20Keys(env, null, null);
-          if (!keyInfo.keys.length) return jsonResp({ ok: false, error: "No Gemini API Keys found" }, 500, corsHeaders);
+          const keyInfo2 = await collectAll20Keys(env, null, null);
+          if (!keyInfo2.keys.length) return jsonResp({ ok: false, error: "No Gemini API Keys found" }, 500, corsHeaders);
           const samplePayload = {
             contents: [{ role: "user", parts: [{ text: 'Return ONLY JSON: {"ok":true}' }] }],
             generationConfig: { responseMimeType: "application/json", maxOutputTokens: 32, temperature: 0 }
           };
           const bench = await Promise.all(SUB_1S_FAST_MODELS.map(async (m, idx) => {
             const t0 = Date.now();
-            const r = await callGeminiPinned20Key(keyInfo.keys, m, samplePayload, idx % keyInfo.keys.length, { tokenCap: 64, firstTimeoutMs: 10000, maxAttempts: 3 });
-            return { model: m, ok: r.ok, latencyMs: Date.now() - t0, status: r.ok ? 200 : r.lastStatus, keySlot: r.ok ? (r.keySlot + 1) : null };
+            const r = await callGeminiPinned20Key(keyInfo2.keys, m, samplePayload, idx % keyInfo2.keys.length, { tokenCap: 64, firstTimeoutMs: 1e4, maxAttempts: 3 });
+            return { model: m, ok: r.ok, latencyMs: Date.now() - t0, status: r.ok ? 200 : r.lastStatus, keySlot: r.ok ? r.keySlot + 1 : null };
           }));
-          bench.sort((a, b) => (a.ok === b.ok ? a.latencyMs - b.latencyMs : (a.ok ? -1 : 1)));
+          bench.sort((a, b) => a.ok === b.ok ? a.latencyMs - b.latencyMs : a.ok ? -1 : 1);
           return jsonResp(
-            { ok: bench.some((b) => b.ok), version: WORKER_VERSION, configuredServerKeys: keyInfo.keys.length, fastestLiveModel: bench[0] && bench[0].ok ? bench[0].model : null, bench },
+            { ok: bench.some((b) => b.ok), version: WORKER_VERSION, configuredServerKeys: keyInfo2.keys.length, fastestLiveModel: bench[0] && bench[0].ok ? bench[0].model : null, bench },
             200,
             corsHeaders,
             { "Cache-Control": "no-store" }
           );
         }
-
         if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
           return await serveAssetsWithShieldRescue(request, env, url);
         }
-
         const ki = await collectAll20Keys(env, null, null);
         return jsonResp({ ok: true, version: WORKER_VERSION, keys: ki.keys.length, sub1sFastModels: SUB_1S_FAST_MODELS }, 200, corsHeaders);
       }
-
-      // ==================== POST ROUTES ====================
       if (request.method !== "POST") return jsonResp({ error: "Method Not Allowed" }, 405, corsHeaders);
-
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-
       if (pathname === "/auth/send-otp" || pathname === "/auth/verify-otp" || pathname === "/auth/send-email-otp" || pathname === "/auth/verify-email-otp") {
         const rawOtpTxt = await request.text();
         let otpBody = {};
-        try { otpBody = JSON.parse(rawOtpTxt || "{}"); }
-        catch (e) { return jsonResp({ ok: false, error: "Invalid JSON" }, 400, corsHeaders); }
+        try {
+          otpBody = JSON.parse(rawOtpTxt || "{}");
+        } catch (e) {
+          return jsonResp({ ok: false, error: "Invalid JSON" }, 400, corsHeaders);
+        }
         if (pathname === "/auth/send-otp") return await handleAuthSendOtp(env, otpBody, clientIp, corsHeaders);
         if (pathname === "/auth/verify-otp") return await handleAuthVerifyOtp(env, otpBody, corsHeaders);
         if (pathname === "/auth/send-email-otp") return await handleAuthSendEmailOtp(env, otpBody, clientIp, corsHeaders);
         return await handleAuthVerifyEmailOtp(env, otpBody, corsHeaders);
       }
-
-      const maxRpm = Math.max(80, Number((env && env.RATE_LIMIT_PER_MIN) || 800));
+      const maxRpm = Math.max(80, Number(env && env.RATE_LIMIT_PER_MIN || 800));
       const rl = checkEdgeRateLimit(clientIp, maxRpm);
       if (!rl.allowed) return jsonResp({ error: "Too Many Requests" }, 429, corsHeaders, { "Retry-After": String(rl.retryAfterSec) });
-
-      const requireAuth = String((env && env.REQUIRE_AUTH) || "false").toLowerCase() === "true";
+      const requireAuth = String(env && env.REQUIRE_AUTH || "false").toLowerCase() === "true";
       const authHeader = String(request.headers.get("Authorization") || "").trim();
       let verifiedUser = null;
       if (authHeader.startsWith("Bearer ")) {
@@ -1791,39 +2955,35 @@ export default {
         if (!chk.ok && requireAuth) return jsonResp({ error: "Auth Failed: " + chk.reason }, 401, corsHeaders);
         if (chk.ok) verifiedUser = chk;
       } else if (requireAuth) {
-        return jsonResp({ error: "Unauthorized — Login required" }, 401, corsHeaders);
+        return jsonResp({ error: "Unauthorized \u2014 Login required" }, 401, corsHeaders);
       }
-
       const rawText = await request.text();
       if (!rawText || !rawText.trim()) return jsonResp({ error: "Empty body" }, 400, corsHeaders);
       if (rawText.length > 14 * 1024 * 1024) return jsonResp({ error: "Payload too large" }, 413, corsHeaders);
-
       let reqBody;
-      try { reqBody = JSON.parse(rawText); }
-      catch (e) { return jsonResp({ error: "Invalid JSON body" }, 400, corsHeaders); }
-
+      try {
+        reqBody = JSON.parse(rawText);
+      } catch (e) {
+        return jsonResp({ error: "Invalid JSON body" }, 400, corsHeaders);
+      }
       const keyInfo = await collectAll20Keys(env, request, reqBody);
-      if (!keyInfo.keys.length) return jsonResp({ error: "Cloudflare Worker Secrets में कोई Gemini API Key नहीं मिली!" }, 500, corsHeaders);
-
+      if (!keyInfo.keys.length) return jsonResp({ error: "Cloudflare Worker Secrets \u092E\u0947\u0902 \u0915\u094B\u0908 Gemini API Key \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940!" }, 500, corsHeaders);
       const norm = normalizeGeminiRequest(url, reqBody);
       const pinHdr = request.headers.get("X-UG-Key-Index");
-      const pinnedKeyIdx = (pinHdr !== null && /^\d+$/.test(pinHdr.trim())) ? parseInt(pinHdr.trim(), 10) : null;
-
+      const pinnedKeyIdx = pinHdr !== null && /^\d+$/.test(pinHdr.trim()) ? parseInt(pinHdr.trim(), 10) : null;
       const isGtUltra = request.headers.get("X-UG-GT-Ultra") === "1" || pathname === "/gt-ultra";
       const isStudioPage = request.headers.get("X-UG-Studio-Page") === "1" || pathname === "/studio-page";
       const isMicroShard = request.headers.get("X-UG-Micro-Shard") === "1" || pathname === "/micro-q";
-
       let res;
       if (isGtUltra) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 32000, retryTimeoutMs: 38000, maxAttempts: 10 });
+        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 32e3, retryTimeoutMs: 38e3, maxAttempts: 10 });
       } else if (isStudioPage) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 26000, retryTimeoutMs: 32000, maxAttempts: 10 });
+        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 26e3, retryTimeoutMs: 32e3, maxAttempts: 10 });
       } else if (isMicroShard) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 2048, firstTimeoutMs: 12000, retryTimeoutMs: 16000, maxAttempts: 10 });
+        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 2048, firstTimeoutMs: 12e3, retryTimeoutMs: 16e3, maxAttempts: 10 });
       } else {
         res = await callGeminiUltraRace(keyInfo.keys, norm.requestedModel, norm.payload, norm.isStream, pinnedKeyIdx);
       }
-
       if (res.ok) {
         const respHeaders = new Headers(corsHeaders);
         respHeaders.set(
@@ -1842,7 +3002,6 @@ export default {
         if (verifiedUser) respHeaders.set("X-UG-Auth", "Google-RS256-OK");
         return new Response(res.response.body, { status: 200, headers: respHeaders });
       }
-
       return new Response(
         res.lastErrText || JSON.stringify({ error: "All 20 keys busy", lastModelTried: res.lastModelTried }),
         {
@@ -1859,3 +3018,7 @@ export default {
     }
   }
 };
+export {
+  worker_default as default
+};
+//# sourceMappingURL=worker.js.map
