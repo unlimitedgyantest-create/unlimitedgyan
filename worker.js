@@ -1,10 +1,10 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-// worker.js — Complete Production Edition (v7.2)
+// worker.js — Complete Production Edition (v7.3.1 — 0 Syntax Errors)
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var WORKER_VERSION = "7.2.2-dual-otp-sms-diag-20key-stage5";
+var WORKER_VERSION = "7.3.1-strict-sms-only-verify-mobile-otp";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -505,54 +505,52 @@ __name2(updateFirebaseUserPasswordAdmin, "updateFirebaseUserPasswordAdmin");
 async function fetchPublicDirectoryDoc(env, colName, docId) {
   const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
   const fbKey = await resolveEnvString(env && env.FIREBASE_API_KEY);
-  const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + ALLOWED_PUBLIC_PREFIX + encodeURIComponent(colName) + "/" + encodeURIComponent(docId) + (fbKey ? "?key=" + encodeURIComponent(fbKey.trim()) : "");
+  const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + ALLOWED_PUBLIC_PREFIX + encodeURIComponent(colName) + "/" + encodeURIComponent(docId) + (fbKey && fbKey.trim() ? "?key=" + encodeURIComponent(fbKey.trim()) : "");
   const resp = await fetch(fsUrl, { method: "GET", cf: { cacheTtl: 0, cacheEverything: false } });
   if (!resp.ok) return null;
-  return decodeFsDoc(await resp.json());
+  return decodeFsDoc(await resp.json().catch(() => null));
 }
 __name(fetchPublicDirectoryDoc, "fetchPublicDirectoryDoc");
 __name2(fetchPublicDirectoryDoc, "fetchPublicDirectoryDoc");
 
-// ==================== DUAL OTP PROVIDERS (REAL INDIAN SMS + 100% FREE GMAIL/BREVO/RESEND EMAIL) ====================
+// ==================== DUAL OTP PROVIDERS (STRICT INDIAN SMS ONLY — ZERO VOICE CALL) ====================
 async function sendIndianSmsOtp(env, phone10, otp) {
-  // Provider 1: 2Factor.in (Supports both SMS_2FACTOR_API_KEY and TWOFACTOR_API_KEY secret names)
+  let lastProviderErr = "";
+  let anyProviderConfigured = false;
+
+  // Provider 1: 2Factor.in — STRICT SMS TEMPLATE ONLY (NEVER calls voice-call endpoint!)
   const twoFactorKey = (await resolveEnvString(env && env.SMS_2FACTOR_API_KEY)) ||
     (await resolveEnvString(env && env.TWOFACTOR_API_KEY));
   if (twoFactorKey && twoFactorKey.trim()) {
+    anyProviderConfigured = true;
     const tpl = await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE);
-    const hasTemplate = !!(tpl && tpl.trim());
     const cleanKey = encodeURIComponent(twoFactorKey.trim());
-    const tplName = hasTemplate ? encodeURIComponent(tpl.trim()) : "OTP1";
-    // 2Factor SMS OTP syntax: /SMS/+91{phone}/{otp}/{template_name}
+    const tplName = encodeURIComponent(tpl && tpl.trim() ? tpl.trim() : "OTP1");
+    // ONLY SMS template URLs — template-less voice-call fallback is permanently removed!
     const candidates = [
-      { url: "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/" + tplName, voice: false },
-      { url: "https://2factor.in/API/V1/" + cleanKey + "/SMS/91" + phone10 + "/" + otp + "/" + tplName, voice: false }
+      "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/" + tplName,
+      "https://2factor.in/API/V1/" + cleanKey + "/SMS/91" + phone10 + "/" + otp + "/" + tplName
     ];
-    if (!hasTemplate) {
-      candidates.push({ url: "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp, voice: true });
-    }
-    let lastErr = "HTTP 502";
     for (let i = 0; i < candidates.length; i++) {
-      const r = await fetch(candidates[i].url, { method: "GET" });
+      const r = await fetch(candidates[i], { method: "GET" });
       const j = await r.json().catch(() => ({}));
       if (r.ok && String(j.Status || "").toLowerCase() === "success") {
         return {
           ok: true,
-          provider: "2Factor.in",
+          provider: "2Factor-SMS",
           sessionId: String(j.Details || ""),
-          viaVoiceFallback: candidates[i].voice
+          viaVoiceFallback: false
         };
       }
-      lastErr = String(j.Details || ("HTTP " + r.status));
-      // Stop immediately on hard account errors (invalid key / zero balance)
-      if (/invalid\s*api\s*key|insufficient|balance|unauthorized/i.test(lastErr)) break;
+      lastProviderErr = "2Factor SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.Details || ("HTTP " + r.status));
+      if (/invalid\s*api\s*key|insufficient|balance|unauthorized/i.test(lastProviderErr)) break;
     }
-    return { ok: false, viaVoiceFallback: !hasTemplate, error: "2Factor \u0924\u094D\u0930\u0941\u091F\u093F: " + lastErr };
   }
 
-  // Provider 2: Fast2SMS (Indian OTP Route)
+  // Provider 2: Fast2SMS (Pure SMS OTP Route)
   const fast2smsKey = await resolveEnvString(env && env.FAST2SMS_API_KEY);
   if (fast2smsKey && fast2smsKey.trim()) {
+    anyProviderConfigured = true;
     const r = await fetch("https://www.fast2sms.com/dev/bulkV2", {
       method: "POST",
       headers: { authorization: fast2smsKey.trim(), "Content-Type": "application/json" },
@@ -560,24 +558,34 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.return === true) return { ok: true, provider: "Fast2SMS", viaVoiceFallback: false };
-    return { ok: false, error: "Fast2SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status) };
+    lastProviderErr = "Fast2SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status);
   }
 
-  // Provider 3: MSG91
+  // Provider 3: MSG91 (Pure SMS OTP)
   const msg91Key = await resolveEnvString(env && env.MSG91_AUTH_KEY);
   const msg91Tpl = await resolveEnvString(env && env.MSG91_TEMPLATE_ID);
   if (msg91Key && msg91Key.trim() && msg91Tpl && msg91Tpl.trim()) {
+    anyProviderConfigured = true;
     const url = "https://control.msg91.com/api/v5/otp?template_id=" + encodeURIComponent(msg91Tpl.trim()) + "&mobile=91" + phone10 + "&otp=" + otp;
     const r = await fetch(url, { method: "POST", headers: { authkey: msg91Key.trim(), "Content-Type": "application/json" } });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && String(j.type || "").toLowerCase() === "success") return { ok: true, provider: "MSG91", viaVoiceFallback: false };
-    return { ok: false, error: "MSG91 \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status) };
+    if (r.ok && String(j.type || "").toLowerCase() === "success") return { ok: true, provider: "MSG91-SMS", viaVoiceFallback: false };
+    lastProviderErr = "MSG91 \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status);
+  }
+
+  if (anyProviderConfigured) {
+    return {
+      ok: false,
+      viaVoiceFallback: false,
+      error: lastProviderErr + " (\u0938\u0941\u0928\u093F\u0936\u094D\u091A\u093F\u0924 \u0915\u0930\u0947\u0902 \u0915\u093F SMS_2FACTOR_TEMPLATE \u092E\u0947\u0902 Approved SMS Template \u0914\u0930 SMS Balance \u0909\u092A\u0932\u092C\u094D\u0927 \u0939\u0948)"
+    };
   }
 
   return {
     ok: false,
     smsNotConfigured: true,
-    error: "Mobile SMS \u0917\u0947\u091F\u0935\u0947 \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948: Cloudflare Secrets \u092E\u0947\u0902 SMS_2FACTOR_API_KEY / TWOFACTOR_API_KEY \u092F\u093E FAST2SMS_API_KEY \u091C\u094B\u0921\u093C\u0947\u0902 (\u0924\u092C \u0924\u0915 Email OTP \u092F\u093E Google Login \u0909\u092A\u092F\u094B\u0917 \u0915\u0930\u0947\u0902)\u0964"
+    viaVoiceFallback: false,
+    error: "Mobile SMS \u0917\u0947\u091F\u0935\u0947 \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948: Cloudflare Secrets \u092E\u0947\u0902 SMS_2FACTOR_API_KEY (+ SMS_2FACTOR_TEMPLATE) \u092F\u093E FAST2SMS_API_KEY \u091C\u094B\u0921\u093C\u0947\u0902\u0964"
   };
 }
 __name(sendIndianSmsOtp, "sendIndianSmsOtp");
@@ -679,12 +687,61 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
   if (!/^[6-9]\d{9}$/.test(phone10)) {
     return jsonResp({ ok: false, error: "\u0915\u0943\u092A\u092F\u093E \u0938\u0939\u0940 10-\u0905\u0902\u0915 \u0915\u093E \u092D\u093E\u0930\u0924\u0940\u092F Mobile Number \u0926\u0930\u094D\u091C \u0915\u0930\u0947\u0902\u0964" }, 400, corsHeaders);
   }
-  const rl = checkOtpSendRateLimit(clientIp, "ph_" + phone10);
+  const purpose = String(reqBody && reqBody.purpose || "login").trim().toLowerCase();
+  const isVerifyOnly = purpose === "verify_mobile" || purpose === "signup" || purpose === "update_phone";
+  const requesterUid = String(reqBody && reqBody.uid || "").trim();
+
+  const rl = checkOtpSendRateLimit(clientIp, (isVerifyOnly ? "vfy_" : "ph_") + phone10);
   if (!rl.allowed) {
     return jsonResp({ ok: false, error: "\u092C\u0939\u0941\u0924 \u0905\u0927\u093F\u0915 OTP \u0905\u0928\u0941\u0930\u094B\u0927 \u2014 \u0915\u0943\u092A\u092F\u093E " + rl.retryAfterSec + " \u0938\u0947\u0915\u0902\u0921 \u092C\u093E\u0926 \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" }, 429, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
   const dirDoc = await fetchPublicDirectoryDoc(env, PHONE_DIR_COL, phone10).catch(() => null);
+
+  // MODE A: New Student Sign-Up OR Settings Profile Mobile Change Verification (STRICT SMS ONLY)
+  if (isVerifyOnly) {
+    if (dirDoc && dirDoc.uid && (!requesterUid || String(dirDoc.uid) !== requesterUid)) {
+      return jsonResp({
+        ok: false,
+        error: "\u092F\u0939 Mobile Number (" + phone10 + ") \u092A\u0939\u0932\u0947 \u0938\u0947 \u0915\u093F\u0938\u0940 \u0905\u0928\u094D\u092F \u0905\u0915\u093E\u0909\u0902\u091F \u092E\u0947\u0902 \u0930\u091C\u093F\u0938\u094D\u091F\u0930\u094D\u0921 \u0939\u0948 \u2014 \u0915\u0943\u092A\u092F\u093E \u0926\u0942\u0938\u0930\u093E \u0928\u0902\u092C\u0930 \u0926\u0930\u094D\u091C \u0915\u0930\u0947\u0902\u0964"
+      }, 409, corsHeaders);
+    }
+    const otpV = generateSecure6DigitOtp();
+    const smsResV = await sendIndianSmsOtp(env, phone10, otpV).catch((e) => ({ ok: false, error: String(e) }));
+    if (!smsResV.ok) {
+      return jsonResp(
+        { ok: false, smsNotConfigured: !!smsResV.smsNotConfigured, error: smsResV.error || "SMS OTP \u0928\u0939\u0940\u0902 \u092D\u0947\u091C\u093E \u091C\u093E \u0938\u0915\u093E\u0964" },
+        smsResV.smsNotConfigured ? 503 : 502,
+        corsHeaders
+      );
+    }
+    const expV = Date.now() + 10 * 60 * 1e3;
+    const nonceBytesV = new Uint8Array(8);
+    crypto.getRandomValues(nonceBytesV);
+    const nonceV = bytesToBase64Url(nonceBytesV);
+    const hmacSecretV = await getOtpHmacSecret(env, sa);
+    const metaB64V = strToBase64Url(JSON.stringify({ k: "vfy", p: purpose, t: phone10, exp: expV, n: nonceV }));
+    const sigV = await computeHmacSha256B64Url(hmacSecretV, "vfy|" + phone10 + "|" + otpV + "|" + expV + "|" + nonceV);
+    return jsonResp(
+      {
+        ok: true,
+        channel: "mobile",
+        purpose,
+        provider: smsResV.provider,
+        deliveryMode: "sms",
+        mobileSent: true,
+        mobileViaVoiceFallback: false,
+        smsSessionId: smsResV.sessionId || "",
+        expiresInSec: 600,
+        challengeToken: metaB64V + "." + sigV
+      },
+      200,
+      corsHeaders,
+      { "Cache-Control": "no-store" }
+    );
+  }
+
+  // MODE B: Existing Account Mobile OTP Login
   if (!dirDoc || !dirDoc.uid) {
     return jsonResp({ ok: false, error: "\u092F\u0939 Mobile Number (" + phone10 + ") \u0915\u093F\u0938\u0940 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u0938\u0947 \u0932\u093F\u0902\u0915 \u0928\u0939\u0940\u0902 \u0939\u0948 \u2014 \u0915\u0943\u092A\u092F\u093E \u092A\u0939\u0932\u0947 'Create Profile' \u0938\u0947 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u092C\u0928\u093E\u090F\u0901\u0964" }, 404, corsHeaders);
   }
@@ -713,9 +770,9 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
       ok: true,
       channel: "mobile",
       provider: smsRes.ok ? smsRes.provider : mailRes.provider,
-      deliveryMode: smsRes.ok ? (smsRes.viaVoiceFallback ? "voice_or_default_sms" : "sms") : "email_backup_only",
+      deliveryMode: smsRes.ok ? "sms" : "email_backup_only",
       mobileSent: !!smsRes.ok,
-      mobileViaVoiceFallback: !!smsRes.viaVoiceFallback,
+      mobileViaVoiceFallback: false,
       smsSessionId: smsRes.sessionId || "",
       smsError: smsRes.ok ? "" : String(smsRes.error || ""),
       emailBackupSent: !!mailRes.ok,
@@ -749,14 +806,26 @@ async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
   } catch (e) {
     return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F OTP \u091F\u094B\u0915\u0928 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
-  if (!meta || meta.k !== "mob" || meta.t !== phone10 || Date.now() > Number(meta.exp || 0)) {
+  if (!meta || (meta.k !== "mob" && meta.k !== "vfy") || meta.t !== phone10 || Date.now() > Number(meta.exp || 0)) {
     return jsonResp({ ok: false, error: "OTP \u0915\u0940 \u0938\u092E\u092F-\u0938\u0940\u092E\u093E (10 \u092E\u093F\u0928\u091F) \u0938\u092E\u093E\u092A\u094D\u0924 \u0939\u094B \u0917\u0908 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
   const hmacSecret = await getOtpHmacSecret(env, sa);
-  const expectedSig = await computeHmacSha256B64Url(hmacSecret, "mob|" + phone10 + "|" + otp + "|" + meta.exp + "|" + meta.n);
+  const expectedSig = await computeHmacSha256B64Url(hmacSecret, meta.k + "|" + phone10 + "|" + otp + "|" + meta.exp + "|" + meta.n);
   if (!timingSafeEqualStr(expectedSig, parts[1])) {
-    return jsonResp({ ok: false, error: "\u0917\u0932\u0924 6-Digit OTP \u2014 \u0915\u0943\u092A\u092F\u093E OTP \u0926\u094B\u092C\u093E\u0930\u093E \u091C\u093E\u0901\u091A\u0947\u0902\u0964" }, 401, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0917\u0932\u0924 6-Digit SMS OTP \u2014 \u0915\u0943\u092A\u092F\u093E OTP \u0926\u094B\u092C\u093E\u0930\u093E \u091C\u093E\u0901\u091A\u0947\u0902\u0964" }, 401, corsHeaders);
   }
+
+  // MODE A: Create Profile / Settings Mobile Update Verification Complete
+  if (meta.k === "vfy") {
+    return jsonResp(
+      { ok: true, verified: true, channel: "mobile", purpose: meta.p || "verify_mobile", phone: phone10 },
+      200,
+      corsHeaders,
+      { "Cache-Control": "no-store" }
+    );
+  }
+
+  // MODE B: Existing Account Login Verification
   const dirDoc = await fetchPublicDirectoryDoc(env, PHONE_DIR_COL, phone10).catch(() => null);
   if (!dirDoc || !dirDoc.uid) {
     return jsonResp({ ok: false, error: "\u092F\u0939 Mobile Number \u0915\u093F\u0938\u0940 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u0938\u0947 \u0932\u093F\u0902\u0915 \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u093E\u0964" }, 404, corsHeaders);
