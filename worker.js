@@ -4,7 +4,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 // worker.js — Complete Production Edition (v7.2)
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var WORKER_VERSION = "7.2.1-dual-otp-sms-email-20key-stage5";
+var WORKER_VERSION = "7.2.2-dual-otp-sms-diag-20key-stage5";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -522,25 +522,32 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     const tpl = await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE);
     const hasTemplate = !!(tpl && tpl.trim());
     const cleanKey = encodeURIComponent(twoFactorKey.trim());
-    // 2Factor Manual Custom OTP syntax: /SMS/+91{phone}/{otp}/{template_name} (default template is OTP1, NOT AUTOGEN)
-    const primaryUrl = hasTemplate
-      ? "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/" + encodeURIComponent(tpl.trim())
-      : "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/OTP1";
-    let r = await fetch(primaryUrl, { method: "GET" });
-    let j = await r.json().catch(() => ({}));
-    if (r.ok && String(j.Status || "").toLowerCase() === "success") {
-      return { ok: true, provider: "2Factor.in", viaVoiceFallback: !hasTemplate };
-    }
-    // Automatic fallback to 2Factor default route (without custom template name) if OTP1 is not enabled on account
+    const tplName = hasTemplate ? encodeURIComponent(tpl.trim()) : "OTP1";
+    // 2Factor SMS OTP syntax: /SMS/+91{phone}/{otp}/{template_name}
+    const candidates = [
+      { url: "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/" + tplName, voice: false },
+      { url: "https://2factor.in/API/V1/" + cleanKey + "/SMS/91" + phone10 + "/" + otp + "/" + tplName, voice: false }
+    ];
     if (!hasTemplate) {
-      const fallbackUrl = "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp;
-      r = await fetch(fallbackUrl, { method: "GET" });
-      j = await r.json().catch(() => ({}));
-      if (r.ok && String(j.Status || "").toLowerCase() === "success") {
-        return { ok: true, provider: "2Factor.in", viaVoiceFallback: true };
-      }
+      candidates.push({ url: "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp, voice: true });
     }
-    return { ok: false, viaVoiceFallback: !hasTemplate, error: "2Factor \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.Details || "HTTP " + r.status) };
+    let lastErr = "HTTP 502";
+    for (let i = 0; i < candidates.length; i++) {
+      const r = await fetch(candidates[i].url, { method: "GET" });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && String(j.Status || "").toLowerCase() === "success") {
+        return {
+          ok: true,
+          provider: "2Factor.in",
+          sessionId: String(j.Details || ""),
+          viaVoiceFallback: candidates[i].voice
+        };
+      }
+      lastErr = String(j.Details || ("HTTP " + r.status));
+      // Stop immediately on hard account errors (invalid key / zero balance)
+      if (/invalid\s*api\s*key|insufficient|balance|unauthorized/i.test(lastErr)) break;
+    }
+    return { ok: false, viaVoiceFallback: !hasTemplate, error: "2Factor \u0924\u094D\u0930\u0941\u091F\u093F: " + lastErr };
   }
 
   // Provider 2: Fast2SMS (Indian OTP Route)
@@ -706,9 +713,13 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
       ok: true,
       channel: "mobile",
       provider: smsRes.ok ? smsRes.provider : mailRes.provider,
+      deliveryMode: smsRes.ok ? (smsRes.viaVoiceFallback ? "voice_or_default_sms" : "sms") : "email_backup_only",
       mobileSent: !!smsRes.ok,
       mobileViaVoiceFallback: !!smsRes.viaVoiceFallback,
+      smsSessionId: smsRes.sessionId || "",
+      smsError: smsRes.ok ? "" : String(smsRes.error || ""),
       emailBackupSent: !!mailRes.ok,
+      emailError: mailRes.ok ? "" : String(mailRes.error || ""),
       maskedEmail: mailRes.ok ? maskEmailSimple(linkedEmail) : "",
       expiresInSec: 600,
       challengeToken: metaB64 + "." + sig
@@ -2928,6 +2939,40 @@ var worker_default = {
       const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
       if (request.method === "GET") {
         if (pathname.startsWith("/fs/")) return await handleEdgeFirestore(request, env, ctx, url, corsHeaders);
+        if (pathname === "/auth/otp-diag" || pathname === "/api/auth/otp-diag") {
+          const [sa, s2fA, s2fB, s2fTpl, sf2, brv, rsd, gas, fromEm] = await Promise.all([
+            loadFirebaseServiceAccount(env),
+            resolveEnvString(env && env.SMS_2FACTOR_API_KEY),
+            resolveEnvString(env && env.TWOFACTOR_API_KEY),
+            resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE),
+            resolveEnvString(env && env.FAST2SMS_API_KEY),
+            resolveEnvString(env && env.BREVO_API_KEY),
+            resolveEnvString(env && env.RESEND_API_KEY),
+            resolveEnvString(env && env.GMAIL_OTP_WEBHOOK_URL),
+            resolveEnvString(env && env.EMAIL_FROM)
+          ]);
+          const twoFactorKey = (s2fA || s2fB || "").trim();
+          let twoFactorBalance = null;
+          if (twoFactorKey) {
+            try {
+              const balResp = await fetch("https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey) + "/BAL/SMS", { method: "GET" });
+              twoFactorBalance = await balResp.json().catch(() => ({ Status: "Error", Details: "HTTP " + balResp.status }));
+            } catch (e) {
+              twoFactorBalance = { Status: "Error", Details: String(e && e.message || e) };
+            }
+          }
+          return jsonResp({
+            ok: true,
+            workerVersion: WORKER_VERSION,
+            firebaseServiceAccountReady: !!sa,
+            twoFactorConfigured: !!twoFactorKey,
+            twoFactorDltTemplateName: s2fTpl ? s2fTpl.trim() : "(NOT SET — using OTP1 fallback)",
+            twoFactorSmsBalanceCheck: twoFactorBalance,
+            fast2smsConfigured: !!(sf2 && sf2.trim()),
+            emailOtpProvider: gas ? "Gmail-Relay" : rsd ? "Resend" : brv ? "Brevo" : "NOT_CONFIGURED",
+            emailFromConfigured: !!(fromEm && fromEm.trim())
+          }, 200, corsHeaders, { "Cache-Control": "no-store" });
+        }
         if (pathname === "/diagnose-shield" || pathname === "/api/diagnose-shield") {
           const [fullDiag, stuDiag] = await Promise.all([
             loadVerifiedShieldBundle(env, url.searchParams.get("key"), "full"),
