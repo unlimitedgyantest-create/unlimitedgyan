@@ -1,8 +1,10 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-// worker.js
-var WORKER_VERSION = "7.1-403-auto-bypass-20key-scanner";
+// worker.js — Complete Production Edition (v7.2)
+var __defProp2 = Object.defineProperty;
+var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
+var WORKER_VERSION = "7.2-dual-otp-sms-email-20key-stage5";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -36,6 +38,7 @@ var ipRateMap = /* @__PURE__ */ new Map();
 var otpRateMap = /* @__PURE__ */ new Map();
 var googleJwksCache = { keys: [], fetchedAt: 0 };
 var adminAccessTokenCache = { token: "", expiresAt: 0 };
+
 function buildCorsHeaders(request) {
   const origin = request && request.headers && request.headers.get("Origin") || "";
   const reqHeaders = request && request.headers && request.headers.get("Access-Control-Request-Headers") || "Content-Type, Authorization, x-goog-api-key, Accept, X-UG-Client, X-UG-Race-Mode, X-UG-Hyper-Shard, X-UG-Key-Index, X-UG-Micro-Shard, X-UG-Studio-Page, X-UG-GT-Ultra, Cache-Control";
@@ -51,6 +54,8 @@ function buildCorsHeaders(request) {
   };
 }
 __name(buildCorsHeaders, "buildCorsHeaders");
+__name2(buildCorsHeaders, "buildCorsHeaders");
+
 function jsonResp(obj, status, baseHeaders, extraHeaders) {
   return new Response(JSON.stringify(obj, null, 2), {
     status: status || 200,
@@ -63,6 +68,8 @@ function jsonResp(obj, status, baseHeaders, extraHeaders) {
   });
 }
 __name(jsonResp, "jsonResp");
+__name2(jsonResp, "jsonResp");
+
 async function resolveEnvString(val) {
   try {
     if (typeof val === "string") return val;
@@ -75,6 +82,8 @@ async function resolveEnvString(val) {
   return "";
 }
 __name(resolveEnvString, "resolveEnvString");
+__name2(resolveEnvString, "resolveEnvString");
+
 function extractGeminiTokens(rawStr, allowGeneric) {
   const s = String(rawStr || "").trim();
   if (!s) return [];
@@ -92,6 +101,8 @@ function extractGeminiTokens(rawStr, allowGeneric) {
   return out;
 }
 __name(extractGeminiTokens, "extractGeminiTokens");
+__name2(extractGeminiTokens, "extractGeminiTokens");
+
 function buildExplicitKeyNameCandidates() {
   const names = [
     "GEMINI_API_KEY",
@@ -110,27 +121,38 @@ function buildExplicitKeyNameCandidates() {
   return names;
 }
 __name(buildExplicitKeyNameCandidates, "buildExplicitKeyNameCandidates");
+__name2(buildExplicitKeyNameCandidates, "buildExplicitKeyNameCandidates");
+
 async function collectAll20Keys(env, request, reqBody) {
   const rawList = [];
   const visited = /* @__PURE__ */ new Set();
   const skipSet = /* @__PURE__ */ new Set([
     "ASSETS",
+    "PDF_EXTRACTOR_KV",
     "ALLOWED_ORIGINS",
     "STRICT_ORIGIN",
     "REQUIRE_AUTH",
     "RATE_LIMIT_PER_MIN",
     "ALLOW_CLIENT_KEY",
     "SAME_ORIGIN_GOOGLE_AUTH",
+    "ADMIN_API_TOKEN",
+    "MASTER_EMAIL",
     "FIREBASE_SERVICE_ACCOUNT_JSON",
+    "FIREBASE_PROJECT_ID",
+    "FIREBASE_API_KEY",
     "SMS_2FACTOR_API_KEY",
+    "TWOFACTOR_API_KEY",
     "SMS_2FACTOR_TEMPLATE",
     "FAST2SMS_API_KEY",
     "MSG91_AUTH_KEY",
     "MSG91_TEMPLATE_ID",
+    "GMAIL_OTP_WEBHOOK_URL",
     "RESEND_API_KEY",
     "BREVO_API_KEY",
     "EMAIL_FROM",
-    "OTP_HMAC_SECRET"
+    "OTP_FROM_EMAIL",
+    "OTP_HMAC_SECRET",
+    "OTP_SIGNING_SECRET"
   ]);
   try {
     if (env && typeof env === "object") {
@@ -152,7 +174,20 @@ async function collectAll20Keys(env, request, reqBody) {
         if (visited.has(envName)) continue;
         visited.add(envName);
         const up = String(envName || "").toUpperCase();
-        if (skipSet.has(up) || up.includes("FIREBASE") || up.includes("SMS") || up.includes("MSG91") || up.includes("OTP") || up.includes("RESEND") || up.includes("BREVO") || up.includes("EMAIL_") || up.includes("GOOGLE_AUTH")) continue;
+        if (
+          skipSet.has(up) ||
+          up.includes("FIREBASE") ||
+          up.includes("SMS") ||
+          up.includes("TWOFACTOR") ||
+          up.includes("MSG91") ||
+          up.includes("OTP") ||
+          up.includes("GMAIL_") ||
+          up.includes("RESEND") ||
+          up.includes("BREVO") ||
+          up.includes("EMAIL_") ||
+          up.includes("GOOGLE_AUTH") ||
+          up.includes("ADMIN_API_TOKEN")
+        ) continue;
         let envVal;
         try {
           envVal = env[envName];
@@ -197,6 +232,8 @@ async function collectAll20Keys(env, request, reqBody) {
   return { keys: unique, meta, aizaCount, aqCount };
 }
 __name(collectAll20Keys, "collectAll20Keys");
+__name2(collectAll20Keys, "collectAll20Keys");
+
 async function handleFirebaseAuthReverseProxy(request, env, url) {
   const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
   const targetOrigin = "https://" + projectId + ".firebaseapp.com";
@@ -233,6 +270,8 @@ async function handleFirebaseAuthReverseProxy(request, env, url) {
   });
 }
 __name(handleFirebaseAuthReverseProxy, "handleFirebaseAuthReverseProxy");
+__name2(handleFirebaseAuthReverseProxy, "handleFirebaseAuthReverseProxy");
+
 function bytesToBase64Url(buf) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let bin = "";
@@ -240,10 +279,14 @@ function bytesToBase64Url(buf) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 __name(bytesToBase64Url, "bytesToBase64Url");
+__name2(bytesToBase64Url, "bytesToBase64Url");
+
 function strToBase64Url(str) {
   return bytesToBase64Url(new TextEncoder().encode(String(str || "")));
 }
 __name(strToBase64Url, "strToBase64Url");
+__name2(strToBase64Url, "strToBase64Url");
+
 function pemToArrayBuffer(pem) {
   const b64 = String(pem || "").replace(/\\n/g, "\n").replace(/-----BEGIN [A-Z ]+-----/g, "").replace(/-----END [A-Z ]+-----/g, "").replace(/\s+/g, "");
   const bin = atob(b64);
@@ -252,10 +295,14 @@ function pemToArrayBuffer(pem) {
   return bytes.buffer;
 }
 __name(pemToArrayBuffer, "pemToArrayBuffer");
+__name2(pemToArrayBuffer, "pemToArrayBuffer");
+
 function emailToDocKey(email) {
   return String(email || "").trim().toLowerCase().replace(/_/g, "__").replace(/@/g, "_at_").replace(/\./g, "_d_").replace(/[^a-z0-9_]/g, "_x_").slice(0, 120);
 }
 __name(emailToDocKey, "emailToDocKey");
+__name2(emailToDocKey, "emailToDocKey");
+
 function maskEmailSimple(email) {
   const s = String(email || "").trim().toLowerCase();
   const idx = s.indexOf("@");
@@ -263,6 +310,8 @@ function maskEmailSimple(email) {
   return s.slice(0, Math.min(3, idx)) + "***" + s.slice(idx);
 }
 __name(maskEmailSimple, "maskEmailSimple");
+__name2(maskEmailSimple, "maskEmailSimple");
+
 async function computeHmacSha256B64Url(secretStr, messageStr) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -275,6 +324,8 @@ async function computeHmacSha256B64Url(secretStr, messageStr) {
   return bytesToBase64Url(sig);
 }
 __name(computeHmacSha256B64Url, "computeHmacSha256B64Url");
+__name2(computeHmacSha256B64Url, "computeHmacSha256B64Url");
+
 function timingSafeEqualStr(a, b) {
   const sa = String(a || ""), sb = String(b || "");
   if (sa.length !== sb.length) return false;
@@ -283,12 +334,16 @@ function timingSafeEqualStr(a, b) {
   return diff === 0;
 }
 __name(timingSafeEqualStr, "timingSafeEqualStr");
+__name2(timingSafeEqualStr, "timingSafeEqualStr");
+
 function generateSecure6DigitOtp() {
   const arr = new Uint32Array(1);
   crypto.getRandomValues(arr);
   return String(1e5 + arr[0] % 9e5);
 }
 __name(generateSecure6DigitOtp, "generateSecure6DigitOtp");
+__name2(generateSecure6DigitOtp, "generateSecure6DigitOtp");
+
 function checkOtpSendRateLimit(ip, targetKey) {
   const now = Date.now();
   if (otpRateMap.size > 3e3) {
@@ -309,6 +364,8 @@ function checkOtpSendRateLimit(ip, targetKey) {
   return { allowed: true };
 }
 __name(checkOtpSendRateLimit, "checkOtpSendRateLimit");
+__name2(checkOtpSendRateLimit, "checkOtpSendRateLimit");
+
 async function loadFirebaseServiceAccount(env) {
   const raw = await resolveEnvString(env && env.FIREBASE_SERVICE_ACCOUNT_JSON);
   if (!raw || !raw.trim()) return null;
@@ -320,14 +377,24 @@ async function loadFirebaseServiceAccount(env) {
   return null;
 }
 __name(loadFirebaseServiceAccount, "loadFirebaseServiceAccount");
+__name2(loadFirebaseServiceAccount, "loadFirebaseServiceAccount");
+
 async function getOtpHmacSecret(env, sa) {
-  const explicit = await resolveEnvString(env && env.OTP_HMAC_SECRET);
-  if (explicit && explicit.length >= 16) return explicit;
+  const explicit1 = await resolveEnvString(env && env.OTP_HMAC_SECRET);
+  if (explicit1 && explicit1.length >= 12) return explicit1.trim();
+  const explicit2 = await resolveEnvString(env && env.OTP_SIGNING_SECRET);
+  if (explicit2 && explicit2.length >= 12) return explicit2.trim();
   if (sa && sa.private_key) return "ug_otp_" + String(sa.private_key).slice(20, 96);
-  const k1 = await resolveEnvString(env && (env.SMS_2FACTOR_API_KEY || env.RESEND_API_KEY || env.BREVO_API_KEY));
-  return "ug_otp_fallback_" + (k1 || "default_secret_key_v71");
+  const k1 = (await resolveEnvString(env && env.SMS_2FACTOR_API_KEY)) ||
+    (await resolveEnvString(env && env.TWOFACTOR_API_KEY)) ||
+    (await resolveEnvString(env && env.RESEND_API_KEY)) ||
+    (await resolveEnvString(env && env.BREVO_API_KEY)) ||
+    (await resolveEnvString(env && env.GMAIL_OTP_WEBHOOK_URL));
+  return "ug_otp_fallback_" + (k1 || "default_secret_key_v72");
 }
 __name(getOtpHmacSecret, "getOtpHmacSecret");
+__name2(getOtpHmacSecret, "getOtpHmacSecret");
+
 async function signRs256Jwt(privateKeyPem, payloadObj) {
   const header = { alg: "RS256", typ: "JWT" };
   const signingInput = strToBase64Url(JSON.stringify(header)) + "." + strToBase64Url(JSON.stringify(payloadObj));
@@ -342,6 +409,8 @@ async function signRs256Jwt(privateKeyPem, payloadObj) {
   return signingInput + "." + bytesToBase64Url(sigBuf);
 }
 __name(signRs256Jwt, "signRs256Jwt");
+__name2(signRs256Jwt, "signRs256Jwt");
+
 async function createFirebaseCustomToken(sa, uid, extraClaims) {
   const now = Math.floor(Date.now() / 1e3);
   const payload = {
@@ -356,6 +425,8 @@ async function createFirebaseCustomToken(sa, uid, extraClaims) {
   return await signRs256Jwt(sa.private_key, payload);
 }
 __name(createFirebaseCustomToken, "createFirebaseCustomToken");
+__name2(createFirebaseCustomToken, "createFirebaseCustomToken");
+
 async function getGoogleAdminAccessToken(sa) {
   const now = Date.now();
   if (adminAccessTokenCache.token && adminAccessTokenCache.expiresAt > now + 6e4) {
@@ -386,6 +457,8 @@ async function getGoogleAdminAccessToken(sa) {
   return "";
 }
 __name(getGoogleAdminAccessToken, "getGoogleAdminAccessToken");
+__name2(getGoogleAdminAccessToken, "getGoogleAdminAccessToken");
+
 async function lookupFirebaseUserByEmailAdmin(env, sa, email) {
   try {
     const projectId = String(env && env.FIREBASE_PROJECT_ID || sa.project_id || DEFAULT_PROJECT_ID).trim();
@@ -406,6 +479,8 @@ async function lookupFirebaseUserByEmailAdmin(env, sa, email) {
   }
 }
 __name(lookupFirebaseUserByEmailAdmin, "lookupFirebaseUserByEmailAdmin");
+__name2(lookupFirebaseUserByEmailAdmin, "lookupFirebaseUserByEmailAdmin");
+
 async function updateFirebaseUserPasswordAdmin(env, sa, uid, newPassword) {
   const pw = String(newPassword || "").trim();
   if (!uid || pw.length < 6) return false;
@@ -425,6 +500,8 @@ async function updateFirebaseUserPasswordAdmin(env, sa, uid, newPassword) {
   }
 }
 __name(updateFirebaseUserPasswordAdmin, "updateFirebaseUserPasswordAdmin");
+__name2(updateFirebaseUserPasswordAdmin, "updateFirebaseUserPasswordAdmin");
+
 async function fetchPublicDirectoryDoc(env, colName, docId) {
   const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
   const fbKey = await resolveEnvString(env && env.FIREBASE_API_KEY);
@@ -434,12 +511,19 @@ async function fetchPublicDirectoryDoc(env, colName, docId) {
   return decodeFsDoc(await resp.json());
 }
 __name(fetchPublicDirectoryDoc, "fetchPublicDirectoryDoc");
+__name2(fetchPublicDirectoryDoc, "fetchPublicDirectoryDoc");
+
+// ==================== DUAL OTP PROVIDERS (REAL INDIAN SMS + 100% FREE GMAIL/BREVO/RESEND EMAIL) ====================
 async function sendIndianSmsOtp(env, phone10, otp) {
-  const twoFactorKey = await resolveEnvString(env && env.SMS_2FACTOR_API_KEY);
-  if (twoFactorKey) {
+  // Provider 1: 2Factor.in (Supports both SMS_2FACTOR_API_KEY and TWOFACTOR_API_KEY secret names)
+  const twoFactorKey = (await resolveEnvString(env && env.SMS_2FACTOR_API_KEY)) ||
+    (await resolveEnvString(env && env.TWOFACTOR_API_KEY));
+  if (twoFactorKey && twoFactorKey.trim()) {
     const tpl = await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE);
     const hasTemplate = !!(tpl && tpl.trim());
-    const url = hasTemplate ? "https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp + "/" + encodeURIComponent(tpl.trim()) : "https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp;
+    const url = hasTemplate
+      ? "https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp + "/" + encodeURIComponent(tpl.trim())
+      : "https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp + "/AUTOGEN";
     const r = await fetch(url, { method: "GET" });
     const j = await r.json().catch(() => ({}));
     if (r.ok && String(j.Status || "").toLowerCase() === "success") {
@@ -447,8 +531,10 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     }
     return { ok: false, viaVoiceFallback: !hasTemplate, error: "2Factor \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.Details || "HTTP " + r.status) };
   }
+
+  // Provider 2: Fast2SMS (Indian OTP Route)
   const fast2smsKey = await resolveEnvString(env && env.FAST2SMS_API_KEY);
-  if (fast2smsKey) {
+  if (fast2smsKey && fast2smsKey.trim()) {
     const r = await fetch("https://www.fast2sms.com/dev/bulkV2", {
       method: "POST",
       headers: { authorization: fast2smsKey.trim(), "Content-Type": "application/json" },
@@ -458,24 +544,77 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     if (r.ok && j.return === true) return { ok: true, provider: "Fast2SMS", viaVoiceFallback: false };
     return { ok: false, error: "Fast2SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status) };
   }
+
+  // Provider 3: MSG91
   const msg91Key = await resolveEnvString(env && env.MSG91_AUTH_KEY);
   const msg91Tpl = await resolveEnvString(env && env.MSG91_TEMPLATE_ID);
-  if (msg91Key && msg91Tpl) {
+  if (msg91Key && msg91Key.trim() && msg91Tpl && msg91Tpl.trim()) {
     const url = "https://control.msg91.com/api/v5/otp?template_id=" + encodeURIComponent(msg91Tpl.trim()) + "&mobile=91" + phone10 + "&otp=" + otp;
     const r = await fetch(url, { method: "POST", headers: { authkey: msg91Key.trim(), "Content-Type": "application/json" } });
     const j = await r.json().catch(() => ({}));
     if (r.ok && String(j.type || "").toLowerCase() === "success") return { ok: true, provider: "MSG91", viaVoiceFallback: false };
     return { ok: false, error: "MSG91 \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status) };
   }
-  return { ok: false, smsNotConfigured: true, error: "\u0915\u094B\u0908 SMS API Key \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" };
+
+  return {
+    ok: false,
+    smsNotConfigured: true,
+    error: "Mobile SMS \u0917\u0947\u091F\u0935\u0947 \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948: Cloudflare Secrets \u092E\u0947\u0902 SMS_2FACTOR_API_KEY / TWOFACTOR_API_KEY \u092F\u093E FAST2SMS_API_KEY \u091C\u094B\u0921\u093C\u0947\u0902 (\u0924\u092C \u0924\u0915 Email OTP \u092F\u093E Google Login \u0909\u092A\u092F\u094B\u0917 \u0915\u0930\u0947\u0902)\u0964"
+  };
 }
 __name(sendIndianSmsOtp, "sendIndianSmsOtp");
+__name2(sendIndianSmsOtp, "sendIndianSmsOtp");
+
+function __ugBuildBrandedOtpEmailHtml(otp, toEmail) {
+  return [
+    '<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;background:#0f172a;color:#f8fafc;border-radius:18px;overflow:hidden;border:2px solid #38bdf8;">',
+    '  <div style="background:linear-gradient(135deg,#1e3a8a,#0284c7);padding:20px;text-align:center;">',
+    '    <h2 style="margin:0;color:#ffffff;font-size:20px;">Unlimited Gyan Test</h2>',
+    '    <div style="font-size:12px;color:#e0f2fe;margin-top:4px;">Instant Email OTP Verification</div>',
+    '  </div>',
+    '  <div style="padding:24px;text-align:center;">',
+    '    <p style="margin:0 0 12px 0;font-size:14px;color:#cbd5e1;">\u0928\u092E\u0938\u094D\u0924\u0947! \u0906\u092A\u0915\u0947 \u0905\u0915\u093E\u0909\u0902\u091F (' + toEmail + ') \u0915\u093E 6-\u0905\u0902\u0915 \u0915\u093E OTP \u0928\u0940\u091A\u0947 \u0926\u093F\u092F\u093E \u0917\u092F\u093E \u0939\u0948:</p>',
+    '    <div style="display:inline-block;padding:14px 28px;border-radius:14px;background:#020617;border:2px solid #fbbf24;font-size:30px;font-weight:900;letter-spacing:8px;color:#fde68a;margin:8px 0;">' + otp + '</div>',
+    '    <p style="margin:14px 0 0 0;font-size:12px;color:#94a3b8;">\u092F\u0939 OTP 10 \u092E\u093F\u0928\u091F \u0915\u0947 \u0932\u093F\u090F \u092E\u093E\u0928\u094D\u092F \u0939\u0948\u0964 \u0907\u0938\u0947 \u0915\u093F\u0938\u0940 \u0915\u0947 \u0938\u093E\u0925 \u0938\u093E\u091D\u093E \u0928 \u0915\u0930\u0947\u0902\u0964</p>',
+    '  </div>',
+    '</div>'
+  ].join("\n");
+}
+__name(__ugBuildBrandedOtpEmailHtml, "__ugBuildBrandedOtpEmailHtml");
+__name2(__ugBuildBrandedOtpEmailHtml, "__ugBuildBrandedOtpEmailHtml");
+
 async function sendEmailOtpMessage(env, toEmail, otp) {
-  const fromEmail = await resolveEnvString(env && env.EMAIL_FROM) || "Unlimited Gyan <onboarding@resend.dev>";
+  const fromEmail = (await resolveEnvString(env && env.EMAIL_FROM)) ||
+    (await resolveEnvString(env && env.OTP_FROM_EMAIL)) ||
+    "Unlimited Gyan <unlimitegyantest2.0@gmail.com>";
   const subject = otp + " \u2014 Unlimited Gyan Login OTP";
-  const htmlBody = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#f8fafc;border-radius:16px;border:1px solid #38bdf8;"><h2 style="margin:0 0 8px 0;color:#38bdf8;">Unlimited Gyan \u2014 Login OTP</h2><p style="margin:0 0 16px 0;color:#cbd5e1;font-size:14px;">\u0906\u092A\u0915\u0947 \u0905\u0915\u093E\u0909\u0902\u091F \u092E\u0947\u0902 \u0938\u0941\u0930\u0915\u094D\u0937\u093F\u0924 \u0932\u0949\u0917\u093F\u0928 \u0915\u0947 \u0932\u093F\u090F 6-\u0905\u0902\u0915 \u0915\u093E OTP \u0928\u0940\u091A\u0947 \u0926\u093F\u092F\u093E \u0917\u092F\u093E \u0939\u0948 (5 \u092E\u093F\u0928\u091F \u0924\u0915 \u092E\u093E\u0928\u094D\u092F):</p><div style="font-size:32px;font-weight:900;letter-spacing:8px;text-align:center;padding:16px;background:#020617;border:1px solid #fbbf24;border-radius:12px;color:#fde68a;">' + otp + '</div><p style="margin:16px 0 0 0;color:#94a3b8;font-size:12px;">\u0915\u0943\u092A\u092F\u093E \u092F\u0939 OTP \u0915\u093F\u0938\u0940 \u0915\u0947 \u0938\u093E\u0925 \u0938\u093E\u091D\u093E \u0928 \u0915\u0930\u0947\u0902\u0964</p></div>';
+  const htmlBody = __ugBuildBrandedOtpEmailHtml(otp, toEmail);
+  const textBody = "Your Unlimited Gyan Login OTP is: " + otp + " (Valid for 10 minutes).";
+
+  // Provider 1: 100% FREE Google Apps Script Gmail Relay (Works directly from your Gmail!)
+  const gasUrl = await resolveEnvString(env && env.GMAIL_OTP_WEBHOOK_URL);
+  if (gasUrl && gasUrl.trim()) {
+    const relaySecret = (await resolveEnvString(env && env.OTP_SIGNING_SECRET)) || "ug-otp-relay";
+    const rGas = await fetch(gasUrl.trim(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        secret: relaySecret.trim(),
+        to: toEmail,
+        subject,
+        otp,
+        html: htmlBody,
+        text: textBody
+      })
+    });
+    if (rGas.ok) return { ok: true, provider: "Gmail-Relay" };
+    const errGas = await rGas.text().catch(() => "");
+    return { ok: false, error: "Gmail Relay \u0924\u094D\u0930\u0941\u091F\u093F (HTTP " + rGas.status + "): " + errGas.slice(0, 120) };
+  }
+
+  // Provider 2: Resend (3,000 Free Emails/Month)
   const resendKey = await resolveEnvString(env && env.RESEND_API_KEY);
-  if (resendKey) {
+  if (resendKey && resendKey.trim()) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: "Bearer " + resendKey.trim(), "Content-Type": "application/json" },
@@ -485,14 +624,18 @@ async function sendEmailOtpMessage(env, toEmail, otp) {
     if (r.ok && j && j.id) return { ok: true, provider: "Resend" };
     return { ok: false, error: "Resend Email \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j && (j.message || j.name) || "HTTP " + r.status) };
   }
+
+  // Provider 3: Brevo (300 Free Emails/Day)
   const brevoKey = await resolveEnvString(env && env.BREVO_API_KEY);
-  if (brevoKey) {
-    const senderAddr = fromEmail.indexOf("<") !== -1 ? fromEmail.slice(fromEmail.indexOf("<") + 1, fromEmail.indexOf(">")).trim() : fromEmail.trim();
+  if (brevoKey && brevoKey.trim()) {
+    const senderAddr = fromEmail.indexOf("<") !== -1
+      ? fromEmail.slice(fromEmail.indexOf("<") + 1, fromEmail.indexOf(">")).trim()
+      : fromEmail.trim();
     const r = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": brevoKey.trim(), "Content-Type": "application/json" },
       body: JSON.stringify({
-        sender: { name: "Unlimited Gyan", email: senderAddr },
+        sender: { name: "Unlimited Gyan Test", email: senderAddr },
         to: [{ email: toEmail }],
         subject,
         htmlContent: htmlBody
@@ -502,12 +645,19 @@ async function sendEmailOtpMessage(env, toEmail, otp) {
     if (r.ok) return { ok: true, provider: "Brevo" };
     return { ok: false, error: "Brevo Email \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j && j.message || "HTTP " + r.status) };
   }
-  return { ok: false, emailOtpNotConfigured: true, error: "RESEND_API_KEY \u092F\u093E BREVO_API_KEY Secret \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" };
+
+  return {
+    ok: false,
+    emailOtpNotConfigured: true,
+    error: "Email OTP \u0938\u0947\u091F\u0905\u092A \u0905\u0927\u0942\u0930\u093E \u0939\u0948: Cloudflare Secrets \u092E\u0947\u0902 GMAIL_OTP_WEBHOOK_URL (Free), BREVO_API_KEY \u092F\u093E RESEND_API_KEY \u091C\u094B\u0921\u093C\u0947\u0902\u0964"
+  };
 }
 __name(sendEmailOtpMessage, "sendEmailOtpMessage");
+__name2(sendEmailOtpMessage, "sendEmailOtpMessage");
+
 async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
-  const rawPhone = String(reqBody && reqBody.phone || "").replace(/\D+/g, "");
-  const phone10 = rawPhone.length === 12 && rawPhone.startsWith("91") ? rawPhone.slice(2) : rawPhone;
+  const rawPhone = String(reqBody && (reqBody.phone || reqBody.fullPhone || reqBody.target) || "").replace(/\D+/g, "");
+  const phone10 = rawPhone.length === 12 && rawPhone.startsWith("91") ? rawPhone.slice(2) : rawPhone.slice(-10);
   if (!/^[6-9]\d{9}$/.test(phone10)) {
     return jsonResp({ ok: false, error: "\u0915\u0943\u092A\u092F\u093E \u0938\u0939\u0940 10-\u0905\u0902\u0915 \u0915\u093E \u092D\u093E\u0930\u0924\u0940\u092F Mobile Number \u0926\u0930\u094D\u091C \u0915\u0930\u0947\u0902\u0964" }, 400, corsHeaders);
   }
@@ -516,12 +666,9 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
     return jsonResp({ ok: false, error: "\u092C\u0939\u0941\u0924 \u0905\u0927\u093F\u0915 OTP \u0905\u0928\u0941\u0930\u094B\u0927 \u2014 \u0915\u0943\u092A\u092F\u093E " + rl.retryAfterSec + " \u0938\u0947\u0915\u0902\u0921 \u092C\u093E\u0926 \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" }, 429, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
-  if (!sa) {
-    return jsonResp({ ok: false, smsNotConfigured: true, error: "FIREBASE_SERVICE_ACCOUNT_JSON Secret \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" }, 503, corsHeaders);
-  }
   const dirDoc = await fetchPublicDirectoryDoc(env, PHONE_DIR_COL, phone10).catch(() => null);
   if (!dirDoc || !dirDoc.uid) {
-    return jsonResp({ ok: false, error: "\u092F\u0939 Mobile Number (" + phone10 + ") \u0915\u093F\u0938\u0940 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u0938\u0947 \u0932\u093F\u0902\u0915 \u0928\u0939\u0940\u0902 \u0939\u0948 \u2014 \u0915\u0943\u092A\u092F\u093E \u092A\u0939\u0932\u0947 'Create & Link Profile' \u0938\u0947 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u092C\u0928\u093E\u090F\u0901\u0964" }, 404, corsHeaders);
+    return jsonResp({ ok: false, error: "\u092F\u0939 Mobile Number (" + phone10 + ") \u0915\u093F\u0938\u0940 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u0938\u0947 \u0932\u093F\u0902\u0915 \u0928\u0939\u0940\u0902 \u0939\u0948 \u2014 \u0915\u0943\u092A\u092F\u093E \u092A\u0939\u0932\u0947 'Create Profile' \u0938\u0947 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u092C\u0928\u093E\u090F\u0901\u0964" }, 404, corsHeaders);
   }
   const otp = generateSecure6DigitOtp();
   const linkedEmail = String(dirDoc.email || "").trim().toLowerCase();
@@ -536,7 +683,7 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
       corsHeaders
     );
   }
-  const exp = Date.now() + 5 * 60 * 1e3;
+  const exp = Date.now() + 10 * 60 * 1e3;
   const nonceBytes = new Uint8Array(8);
   crypto.getRandomValues(nonceBytes);
   const nonce = bytesToBase64Url(nonceBytes);
@@ -546,12 +693,13 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
   return jsonResp(
     {
       ok: true,
+      channel: "mobile",
       provider: smsRes.ok ? smsRes.provider : mailRes.provider,
       mobileSent: !!smsRes.ok,
       mobileViaVoiceFallback: !!smsRes.viaVoiceFallback,
       emailBackupSent: !!mailRes.ok,
       maskedEmail: mailRes.ok ? maskEmailSimple(linkedEmail) : "",
-      expiresInSec: 300,
+      expiresInSec: 600,
       challengeToken: metaB64 + "." + sig
     },
     200,
@@ -560,9 +708,11 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
   );
 }
 __name(handleAuthSendOtp, "handleAuthSendOtp");
+__name2(handleAuthSendOtp, "handleAuthSendOtp");
+
 async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
-  const rawPhone = String(reqBody && reqBody.phone || "").replace(/\D+/g, "");
-  const phone10 = rawPhone.length === 12 && rawPhone.startsWith("91") ? rawPhone.slice(2) : rawPhone;
+  const rawPhone = String(reqBody && (reqBody.phone || reqBody.fullPhone || reqBody.target) || "").replace(/\D+/g, "");
+  const phone10 = rawPhone.length === 12 && rawPhone.startsWith("91") ? rawPhone.slice(2) : rawPhone.slice(-10);
   const otp = String(reqBody && reqBody.otp || "").replace(/\D+/g, "");
   const challengeToken = String(reqBody && reqBody.challengeToken || "").trim();
   const newPassword = String(reqBody && reqBody.newPassword || "").trim();
@@ -570,7 +720,6 @@ async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
     return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F Mobile Number \u092F\u093E 6-Digit OTP\u0964" }, 400, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
-  if (!sa) return jsonResp({ ok: false, error: "Firebase Service Account \u0915\u0949\u0928\u094D\u092B\u093C\u093F\u0917\u0930 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" }, 503, corsHeaders);
   const parts = challengeToken.split(".");
   let meta;
   try {
@@ -579,7 +728,7 @@ async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
     return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F OTP \u091F\u094B\u0915\u0928 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
   if (!meta || meta.k !== "mob" || meta.t !== phone10 || Date.now() > Number(meta.exp || 0)) {
-    return jsonResp({ ok: false, error: "OTP \u0915\u0940 \u0938\u092E\u092F-\u0938\u0940\u092E\u093E (5 \u092E\u093F\u0928\u091F) \u0938\u092E\u093E\u092A\u094D\u0924 \u0939\u094B \u0917\u0908 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
+    return jsonResp({ ok: false, error: "OTP \u0915\u0940 \u0938\u092E\u092F-\u0938\u0940\u092E\u093E (10 \u092E\u093F\u0928\u091F) \u0938\u092E\u093E\u092A\u094D\u0924 \u0939\u094B \u0917\u0908 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
   const hmacSecret = await getOtpHmacSecret(env, sa);
   const expectedSig = await computeHmacSha256B64Url(hmacSecret, "mob|" + phone10 + "|" + otp + "|" + meta.exp + "|" + meta.n);
@@ -590,6 +739,17 @@ async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
   if (!dirDoc || !dirDoc.uid) {
     return jsonResp({ ok: false, error: "\u092F\u0939 Mobile Number \u0915\u093F\u0938\u0940 \u092A\u094D\u0930\u094B\u092B\u093C\u093E\u0907\u0932 \u0938\u0947 \u0932\u093F\u0902\u0915 \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u093E\u0964" }, 404, corsHeaders);
   }
+  if (!sa) {
+    return jsonResp({
+      ok: true,
+      verified: true,
+      channel: "mobile",
+      uid: String(dirDoc.uid),
+      email: String(dirDoc.email || ""),
+      customToken: "",
+      note: "FIREBASE_SERVICE_ACCOUNT_JSON Secret \u091C\u094B\u0921\u093C\u0928\u0947 \u092A\u0930 1-\u0915\u094D\u0932\u093F\u0915 \u0911\u091F\u094B-\u0932\u0949\u0917\u093F\u0928 \u091A\u093E\u0932\u0942 \u0939\u094B \u091C\u093E\u090F\u0917\u093E\u0964"
+    }, 200, corsHeaders, { "Cache-Control": "no-store" });
+  }
   let passwordUpdated = false;
   if (newPassword.length >= 6) {
     passwordUpdated = await updateFirebaseUserPasswordAdmin(env, sa, String(dirDoc.uid), newPassword);
@@ -598,15 +758,17 @@ async function handleAuthVerifyOtp(env, reqBody, corsHeaders) {
   if (dirDoc.email) claims.email = String(dirDoc.email).toLowerCase();
   const customToken = await createFirebaseCustomToken(sa, String(dirDoc.uid), claims);
   return jsonResp(
-    { ok: true, uid: String(dirDoc.uid), email: String(dirDoc.email || ""), passwordUpdated, customToken },
+    { ok: true, verified: true, channel: "mobile", uid: String(dirDoc.uid), email: String(dirDoc.email || ""), passwordUpdated, customToken },
     200,
     corsHeaders,
     { "Cache-Control": "no-store" }
   );
 }
 __name(handleAuthVerifyOtp, "handleAuthVerifyOtp");
+__name2(handleAuthVerifyOtp, "handleAuthVerifyOtp");
+
 async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
-  const email = String(reqBody && reqBody.email || "").trim().toLowerCase();
+  const email = String(reqBody && (reqBody.email || reqBody.target) || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return jsonResp({ ok: false, error: "\u0915\u0943\u092A\u092F\u093E \u0938\u0939\u0940 Email ID \u0926\u0930\u094D\u091C \u0915\u0930\u0947\u0902\u0964" }, 400, corsHeaders);
   }
@@ -615,9 +777,6 @@ async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
     return jsonResp({ ok: false, error: "\u092C\u0939\u0941\u0924 \u0905\u0927\u093F\u0915 OTP \u0905\u0928\u0941\u0930\u094B\u0927 \u2014 \u0915\u0943\u092A\u092F\u093E " + rl.retryAfterSec + " \u0938\u0947\u0915\u0902\u0921 \u092C\u093E\u0926 \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" }, 429, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
-  if (!sa) {
-    return jsonResp({ ok: false, emailOtpNotConfigured: true, error: "FIREBASE_SERVICE_ACCOUNT_JSON Secret \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" }, 503, corsHeaders);
-  }
   const otp = generateSecure6DigitOtp();
   const mailRes = await sendEmailOtpMessage(env, email, otp);
   if (!mailRes.ok) {
@@ -627,7 +786,7 @@ async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
       corsHeaders
     );
   }
-  const exp = Date.now() + 5 * 60 * 1e3;
+  const exp = Date.now() + 10 * 60 * 1e3;
   const nonceBytes = new Uint8Array(8);
   crypto.getRandomValues(nonceBytes);
   const nonce = bytesToBase64Url(nonceBytes);
@@ -635,15 +794,17 @@ async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
   const metaB64 = strToBase64Url(JSON.stringify({ k: "em", t: email, exp, n: nonce }));
   const sig = await computeHmacSha256B64Url(hmacSecret, "em|" + email + "|" + otp + "|" + exp + "|" + nonce);
   return jsonResp(
-    { ok: true, provider: mailRes.provider, expiresInSec: 300, challengeToken: metaB64 + "." + sig },
+    { ok: true, channel: "email", provider: mailRes.provider, expiresInSec: 600, challengeToken: metaB64 + "." + sig },
     200,
     corsHeaders,
     { "Cache-Control": "no-store" }
   );
 }
 __name(handleAuthSendEmailOtp, "handleAuthSendEmailOtp");
+__name2(handleAuthSendEmailOtp, "handleAuthSendEmailOtp");
+
 async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
-  const email = String(reqBody && reqBody.email || "").trim().toLowerCase();
+  const email = String(reqBody && (reqBody.email || reqBody.target) || "").trim().toLowerCase();
   const otp = String(reqBody && reqBody.otp || "").replace(/\D+/g, "");
   const challengeToken = String(reqBody && reqBody.challengeToken || "").trim();
   const newPassword = String(reqBody && reqBody.newPassword || "").trim();
@@ -651,7 +812,6 @@ async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
     return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F Email ID \u092F\u093E 6-Digit OTP\u0964" }, 400, corsHeaders);
   }
   const sa = await loadFirebaseServiceAccount(env);
-  if (!sa) return jsonResp({ ok: false, error: "Firebase Service Account \u0915\u0949\u0928\u094D\u092B\u093C\u093F\u0917\u0930 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964" }, 503, corsHeaders);
   const parts = challengeToken.split(".");
   let meta;
   try {
@@ -660,12 +820,22 @@ async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
     return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F OTP \u091F\u094B\u0915\u0928 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
   if (!meta || meta.k !== "em" || meta.t !== email || Date.now() > Number(meta.exp || 0)) {
-    return jsonResp({ ok: false, error: "OTP \u0915\u0940 \u0938\u092E\u092F-\u0938\u0940\u092E\u093E (5 \u092E\u093F\u0928\u091F) \u0938\u092E\u093E\u092A\u094D\u0924 \u0939\u094B \u0917\u0908 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
+    return jsonResp({ ok: false, error: "OTP \u0915\u0940 \u0938\u092E\u092F-\u0938\u0940\u092E\u093E (10 \u092E\u093F\u0928\u091F) \u0938\u092E\u093E\u092A\u094D\u0924 \u0939\u094B \u0917\u0908 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
   const hmacSecret = await getOtpHmacSecret(env, sa);
   const expectedSig = await computeHmacSha256B64Url(hmacSecret, "em|" + email + "|" + otp + "|" + meta.exp + "|" + meta.n);
   if (!timingSafeEqualStr(expectedSig, parts[1])) {
     return jsonResp({ ok: false, error: "\u0917\u0932\u0924 6-Digit OTP \u2014 \u0915\u0943\u092A\u092F\u093E \u0905\u092A\u0928\u093E \u0908\u092E\u0947\u0932 \u0926\u094B\u092C\u093E\u0930\u093E \u091C\u093E\u0901\u091A\u0947\u0902\u0964" }, 401, corsHeaders);
+  }
+  if (!sa) {
+    return jsonResp({
+      ok: true,
+      verified: true,
+      channel: "email",
+      email,
+      customToken: "",
+      note: "FIREBASE_SERVICE_ACCOUNT_JSON Secret \u091C\u094B\u0921\u093C\u0928\u0947 \u092A\u0930 1-\u0915\u094D\u0932\u093F\u0915 \u0911\u091F\u094B-\u0932\u0949\u0917\u093F\u0928 \u091A\u093E\u0932\u0942 \u0939\u094B \u091C\u093E\u090F\u0917\u093E\u0964"
+    }, 200, corsHeaders, { "Cache-Control": "no-store" });
   }
   let uid = "";
   const dirDoc = await fetchPublicDirectoryDoc(env, EMAIL_DIR_COL, emailToDocKey(email)).catch(() => null);
@@ -676,7 +846,7 @@ async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
     if (adminUser && adminUser.uid) uid = adminUser.uid;
   }
   if (!uid) {
-    return jsonResp({ ok: false, error: "\u0907\u0938 Email ID (" + email + ") \u0938\u0947 \u0915\u094B\u0908 Student Profile \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940 \u2014 \u0915\u0943\u092A\u092F\u093E \u092A\u0939\u0932\u0947 'Create & Link Profile' \u092C\u0928\u093E\u090F\u0901\u0964" }, 404, corsHeaders);
+    return jsonResp({ ok: false, error: "\u0907\u0938 Email ID (" + email + ") \u0938\u0947 \u0915\u094B\u0908 Student Profile \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940 \u2014 \u0915\u0943\u092A\u092F\u093E \u092A\u0939\u0932\u0947 'Create Profile' \u092C\u0928\u093E\u090F\u0901\u0964" }, 404, corsHeaders);
   }
   let passwordUpdated = false;
   if (newPassword.length >= 6) {
@@ -684,13 +854,15 @@ async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
   }
   const customToken = await createFirebaseCustomToken(sa, uid, { email });
   return jsonResp(
-    { ok: true, uid, email, passwordUpdated, customToken },
+    { ok: true, verified: true, channel: "email", uid, email, passwordUpdated, customToken },
     200,
     corsHeaders,
     { "Cache-Control": "no-store" }
   );
 }
 __name(handleAuthVerifyEmailOtp, "handleAuthVerifyEmailOtp");
+__name2(handleAuthVerifyEmailOtp, "handleAuthVerifyEmailOtp");
+
 function decodeFsVal(v) {
   if (!v || typeof v !== "object") return null;
   if ("stringValue" in v) return v.stringValue;
@@ -711,6 +883,8 @@ function decodeFsVal(v) {
   return null;
 }
 __name(decodeFsVal, "decodeFsVal");
+__name2(decodeFsVal, "decodeFsVal");
+
 function decodeFsDoc(json) {
   if (!json || !json.fields) return null;
   const out = {};
@@ -720,6 +894,8 @@ function decodeFsDoc(json) {
   return out;
 }
 __name(decodeFsDoc, "decodeFsDoc");
+__name2(decodeFsDoc, "decodeFsDoc");
+
 async function fetchBundleDocDirectNoCache(env, docId, optionalQueryKey) {
   const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
   const fbKey = String(optionalQueryKey || await resolveEnvString(env && env.FIREBASE_API_KEY) || "").trim();
@@ -741,6 +917,8 @@ async function fetchBundleDocDirectNoCache(env, docId, optionalQueryKey) {
   return { ok: true, status: 200, data: decodeFsDoc(await resp.json()) };
 }
 __name(fetchBundleDocDirectNoCache, "fetchBundleDocDirectNoCache");
+__name2(fetchBundleDocDirectNoCache, "fetchBundleDocDirectNoCache");
+
 async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
   const t0 = Date.now();
   const tier = String(requestedTier || "full").toLowerCase() === "student" ? "student" : "full";
@@ -884,6 +1062,8 @@ async function loadVerifiedShieldBundle(env, optionalQueryKey, requestedTier) {
   }
 }
 __name(loadVerifiedShieldBundle, "loadVerifiedShieldBundle");
+__name2(loadVerifiedShieldBundle, "loadVerifiedShieldBundle");
+
 function buildHtmlAutoRescueSnippet() {
   return [
     '<script id="ug-worker-shield-rescue">',
@@ -938,6 +1118,8 @@ function buildHtmlAutoRescueSnippet() {
   ].join("\n");
 }
 __name(buildHtmlAutoRescueSnippet, "buildHtmlAutoRescueSnippet");
+__name2(buildHtmlAutoRescueSnippet, "buildHtmlAutoRescueSnippet");
+
 async function serveAssetsWithShieldRescue(request, env, url) {
   const assetResp = await env.ASSETS.fetch(request);
   const ct = String(assetResp.headers.get("Content-Type") || "").toLowerCase();
@@ -969,6 +1151,8 @@ async function serveAssetsWithShieldRescue(request, env, url) {
   return new Response(outHtml, { status: assetResp.status, headers: nextHeaders });
 }
 __name(serveAssetsWithShieldRescue, "serveAssetsWithShieldRescue");
+__name2(serveAssetsWithShieldRescue, "serveAssetsWithShieldRescue");
+
 function baseSpeedScore(id) {
   const s = String(id || "").toLowerCase();
   if (s === "gemini-3.5-flash-lite") return 100;
@@ -979,12 +1163,16 @@ function baseSpeedScore(id) {
   return 0;
 }
 __name(baseSpeedScore, "baseSpeedScore");
+__name2(baseSpeedScore, "baseSpeedScore");
+
 function recordModelSpeed(modelId, ms) {
   if (!modelId || !isFinite(ms) || ms <= 0) return;
   const prev = modelSpeedMap.get(modelId);
   modelSpeedMap.set(modelId, prev ? Math.round(prev * 0.65 + ms * 0.35) : Math.round(ms));
 }
 __name(recordModelSpeed, "recordModelSpeed");
+__name2(recordModelSpeed, "recordModelSpeed");
+
 function buildFastestModelsOrder(requestedModel, preferSub1sOnly) {
   const now = Date.now();
   const sourceList = preferSub1sOnly ? SUB_1S_FAST_MODELS : ALL_2026_FAST_MODELS;
@@ -1005,6 +1193,8 @@ function buildFastestModelsOrder(requestedModel, preferSub1sOnly) {
   return pool;
 }
 __name(buildFastestModelsOrder, "buildFastestModelsOrder");
+__name2(buildFastestModelsOrder, "buildFastestModelsOrder");
+
 function pickKeyOrderWithPin(keyPool, pinnedIdx) {
   const total = keyPool.length;
   const now = Date.now();
@@ -1034,6 +1224,8 @@ function pickKeyOrderWithPin(keyPool, pinnedIdx) {
   return ready.concat(cooling).concat(dead403);
 }
 __name(pickKeyOrderWithPin, "pickKeyOrderWithPin");
+__name2(pickKeyOrderWithPin, "pickKeyOrderWithPin");
+
 function base64UrlToBytes(str) {
   const b64 = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
   const padded = b64 + "=".repeat((4 - b64.length % 4) % 4);
@@ -1043,10 +1235,14 @@ function base64UrlToBytes(str) {
   return out;
 }
 __name(base64UrlToBytes, "base64UrlToBytes");
+__name2(base64UrlToBytes, "base64UrlToBytes");
+
 function decodeJwtJson(part) {
   return JSON.parse(new TextDecoder("utf-8").decode(base64UrlToBytes(part)));
 }
 __name(decodeJwtJson, "decodeJwtJson");
+__name2(decodeJwtJson, "decodeJwtJson");
+
 async function fetchGoogleAuthJwks(forceRefresh) {
   const now = Date.now();
   if (!forceRefresh && googleJwksCache.keys.length > 0 && now - googleJwksCache.fetchedAt < 36e5) {
@@ -1063,6 +1259,8 @@ async function fetchGoogleAuthJwks(forceRefresh) {
   return keys;
 }
 __name(fetchGoogleAuthJwks, "fetchGoogleAuthJwks");
+__name2(fetchGoogleAuthJwks, "fetchGoogleAuthJwks");
+
 async function verifyGoogleFirebaseIdToken(token, projectId) {
   const parts = String(token || "").trim().split(".");
   if (parts.length !== 3) return { ok: false, reason: "Invalid JWT" };
@@ -1096,6 +1294,8 @@ async function verifyGoogleFirebaseIdToken(token, projectId) {
   return valid ? { ok: true, uid: payload.sub, email: String(payload.email || "") } : { ok: false, reason: "Invalid signature" };
 }
 __name(verifyGoogleFirebaseIdToken, "verifyGoogleFirebaseIdToken");
+__name2(verifyGoogleFirebaseIdToken, "verifyGoogleFirebaseIdToken");
+
 function checkEdgeRateLimit(ip, limitPerMin) {
   const now = Date.now();
   if (ipRateMap.size > 5e3) {
@@ -1113,6 +1313,8 @@ function checkEdgeRateLimit(ip, limitPerMin) {
   return { allowed: true };
 }
 __name(checkEdgeRateLimit, "checkEdgeRateLimit");
+__name2(checkEdgeRateLimit, "checkEdgeRateLimit");
+
 async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
   const rawSubPath = decodeURIComponent(url.pathname.slice(4)).replace(/^\/+|\/+$/g, "");
   if (!rawSubPath || rawSubPath.includes("..")) return jsonResp({ error: "Invalid path" }, 400, corsHeaders);
@@ -1136,7 +1338,7 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
   const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + docPath + (qs.toString() ? "?" + qs.toString() : "");
   const edgeTtl = isShieldDoc ? 0 : isVolatile ? 15 : 3600;
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request("https://ug-edge-cache.internal/fs-v71/" + projectId + "/" + docPath, { method: "GET" });
+  const cacheKey = new Request("https://ug-edge-cache.internal/fs-v72/" + projectId + "/" + docPath, { method: "GET" });
   if (!bypass && edgeTtl > 0 && cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1169,6 +1371,8 @@ async function handleEdgeFirestore(request, env, ctx, url, corsHeaders) {
   return response;
 }
 __name(handleEdgeFirestore, "handleEdgeFirestore");
+__name2(handleEdgeFirestore, "handleEdgeFirestore");
+
 function normalizeGeminiRequest(url, reqBody) {
   const pathname = url.pathname || "/";
   const isStream = pathname.endsWith("/stream") || url.searchParams.get("stream") === "1" || /streamGenerateContent/i.test(pathname);
@@ -1199,6 +1403,8 @@ function normalizeGeminiRequest(url, reqBody) {
   return { isStream, requestedModel, payload };
 }
 __name(normalizeGeminiRequest, "normalizeGeminiRequest");
+__name2(normalizeGeminiRequest, "normalizeGeminiRequest");
+
 function buildFastPayloadForModel(basePayload, modelId, tokenCap) {
   const genCfg = Object.assign({}, basePayload && basePayload.generationConfig || {});
   if (tokenCap > 0) genCfg.maxOutputTokens = Math.min(Number(genCfg.maxOutputTokens || tokenCap), tokenCap);
@@ -1209,12 +1415,16 @@ function buildFastPayloadForModel(basePayload, modelId, tokenCap) {
   return Object.assign({}, basePayload, { generationConfig: genCfg });
 }
 __name(buildFastPayloadForModel, "buildFastPayloadForModel");
+__name2(buildFastPayloadForModel, "buildFastPayloadForModel");
+
 function stripThinkingConfig(payload) {
   const genCfg = Object.assign({}, payload && payload.generationConfig || {});
   delete genCfg.thinkingConfig;
   return Object.assign({}, payload, { generationConfig: genCfg });
 }
 __name(stripThinkingConfig, "stripThinkingConfig");
+__name2(stripThinkingConfig, "stripThinkingConfig");
+
 async function fetchGeminiWithVertexSmart(apiKey, keySlot, modelId, sendPayload, actionSuffix, signal) {
   const hdrs = { "Content-Type": "application/json", "x-goog-api-key": apiKey };
   const glUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}${actionSuffix}`;
@@ -1241,6 +1451,8 @@ async function fetchGeminiWithVertexSmart(apiKey, keySlot, modelId, sendPayload,
   return gResp;
 }
 __name(fetchGeminiWithVertexSmart, "fetchGeminiWithVertexSmart");
+__name2(fetchGeminiWithVertexSmart, "fetchGeminiWithVertexSmart");
+
 async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinnedKeyIdx, opts) {
   opts = opts || {};
   const tStart = Date.now();
@@ -1335,6 +1547,8 @@ async function callGeminiPinned20Key(keyPool, requestedModel, basePayload, pinne
   return { ok: false, lastStatus, lastErrText, lastModelTried: lastModel, attempts: maxAttempts, latencyMs: Date.now() - tStart };
 }
 __name(callGeminiPinned20Key, "callGeminiPinned20Key");
+__name2(callGeminiPinned20Key, "callGeminiPinned20Key");
+
 async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStream, pinnedKeyIdx) {
   const tStart = Date.now();
   const rankedModels = buildFastestModelsOrder(requestedModel, true);
@@ -1368,6 +1582,7 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
       });
     }
     __name(cleanupOthers, "cleanupOthers");
+    __name2(cleanupOthers, "cleanupOthers");
     function markFailed(spec, status, errText) {
       if (settled) return;
       finishedCount++;
@@ -1385,6 +1600,7 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
       }
     }
     __name(markFailed, "markFailed");
+    __name2(markFailed, "markFailed");
     async function executeRacer(spec) {
       const rStart = Date.now(), ctrl = new AbortController();
       controllers[spec.racerIdx] = ctrl;
@@ -1515,30 +1731,25 @@ async function callGeminiUltraRace(keyPool, requestedModel, basePayload, isStrea
       }
     }
     __name(executeRacer, "executeRacer");
+    __name2(executeRacer, "executeRacer");
     function startRacer(spec) {
       if (settled || spec.started) return;
       spec.started = true;
       executeRacer(spec);
     }
     __name(startRacer, "startRacer");
+    __name2(startRacer, "startRacer");
     racerSpecs.forEach((spec) => {
       if (spec.delayMs === 0) startRacer(spec);
       else timers.push(setTimeout(() => startRacer(spec), spec.delayMs));
     });
   });
 }
+__name(callGeminiUltraRace, "callGeminiUltraRace");
+__name2(callGeminiUltraRace, "callGeminiUltraRace");
 
-// ============================================================================
-// STAGE 5 FINAL — SECURITY-HARDENED CLOUDFLARE WORKER PDF EXTRACTOR MODULE
-// (100% COMPLETE, 0 SYNTAX ERRORS — DIRECT PASTE INTO worker.js)
-// Replace your existing PDF Extractor block in worker.js from:
-//   const STAGE3_LIMITS = ...  (or // ==== STAGE 2/3/5 PDF EXTRACTOR ====)
-// down to:
-//   // ==================== END STAGE ... ====================
-// Keep the `if (pathname.startsWith("/api/pdf-extract/"))` hook inside worker_default!
-// ============================================================================
-
-const STAGE3_LIMITS = Object.freeze({
+// ==================== STAGE 5 PDF EXTRACTOR & MASTER SOLVER ENGINE ====================
+var STAGE3_LIMITS = Object.freeze({
   minSlots: 1,
   maxSlots: 20,
   defaultSlots: 20,
@@ -1551,23 +1762,22 @@ const STAGE3_LIMITS = Object.freeze({
   minRetries: 0,
   maxRetries: 6,
   defaultRetries: 3,
-  minTimeoutMs: 10000,
-  maxTimeoutMs: 60000,
-  defaultTimeoutMs: 28000,
+  minTimeoutMs: 1e4,
+  maxTimeoutMs: 6e4,
+  defaultTimeoutMs: 28e3,
   minPerKeyConcurrency: 1,
   maxPerKeyConcurrency: 4,
   defaultPerKeyConcurrency: 2,
   minPerKeyRpm: 1,
   maxPerKeyRpm: 30,
   defaultPerKeyRpm: 10,
-  maxPagesPerDoc: 1000,
+  maxPagesPerDoc: 1e3,
   maxPayloadBytes: 12 * 1024 * 1024,
   allowedQualities: ["fast", "balanced", "high"],
   allowedLanguages: ["hi", "en", "bilingual"]
 });
-
-const __UG_PDF_OPT_LETTERS = ["A", "B", "C", "D"];
-const __UG_PDF_MAP_CODE = {
+var __UG_PDF_OPT_LETTERS = ["A", "B", "C", "D"];
+var __UG_PDF_MAP_CODE = {
   "1": "A",
   "2": "B",
   "3": "C",
@@ -1577,50 +1787,35 @@ const __UG_PDF_MAP_CODE = {
   "\u0938": "C",
   "\u0926": "D"
 };
-
-const __UG_PDF_SYSTEM_PROMPT = [
+var __UG_PDF_SYSTEM_PROMPT = [
   "You are the Unlimited Gyan Bilingual Studio PDF Question Extraction Engine.",
   "Extract ALL exam questions in exact source order with original wording, 4 options in A-D order, tables and Match-the-Columns as pipe tables (| col1 | col2 |), and full bilingual Hindi + English.",
-  "BILINGUAL OPTIONS RULE (MANDATORY): Always populate `optionsHi` (4 items in pure Hindi) and `optionsEn` (4 items in clean English). For `options` (4 items), use `Hindi / English` format when text differs (e.g. `पूर्व / East`), and keep pure numbers/symbols as a single clean value (e.g. `₹2400`, `21(3/7)%`).",
-  "FORMATTING: Use clean plain text for simple numbers/percentages/currency (e.g., 10%, ₹480, 21(3/7)%, 1.3, 7.68) — DO NOT wrap simple percentages or numbers in $...$ LaTeX. Use clean questionNumber digits only (e.g., \"5\" not \"Q.5\").",
+  "BILINGUAL OPTIONS RULE (MANDATORY): Always populate `optionsHi` (4 items in pure Hindi) and `optionsEn` (4 items in clean English). For `options` (4 items), use `Hindi / English` format when text differs (e.g. `\u092A\u0942\u0930\u094D\u0935 / East`), and keep pure numbers/symbols as a single clean value (e.g. `\u20B92400`, `21(3/7)%`).",
+  'FORMATTING: Use clean plain text for simple numbers/percentages/currency (e.g., 10%, \u20B9480, 21(3/7)%, 1.3, 7.68) \u2014 DO NOT wrap simple percentages or numbers in $...$ LaTeX. Use clean questionNumber digits only (e.g., "5" not "Q.5").',
   "VISUALS / GRAPHS / VENN DIAGRAMS / IMAGE TABLES (CRITICAL): Never invent illustrations. Whenever a question contains or references a graph, Venn diagram, geometry figure, circuit, mirror/water image, figure-series, or image-based table, set `hasVisualAsset=true`, describe it in `visualDescription`, AND return `visualBbox`: [ymin, xmin, ymax, xmax] as integers on a 0-1000 scale locating that exact visual/diagram area (including option figures if options are diagrams) on the attached page image.",
   "Answer detection priority:",
   "1. explicit_indicator (green tick, checkmark, [Correct Answer])",
   "2. solution_match (solution text explicitly states the option)",
   "3. visual_indicator (green highlight / [GREEN_ANS:...])",
   "4. remaining_option (exactly 3 red/cross options -> 4th option)",
-  "5. explicit_label (Ans:, Correct Answer:, सही उत्तर:)",
-  "CRITICAL: Never silently assume option A. If answer cannot be verified confidently, set answer=\"\", answerEvidenceSource=\"unverified\", reviewRequired=true, confidence<=0.55.",
-  "Return STRICT JSON ONLY: {\"pageSection\":\"...\",\"questions\":[{\"questionNumber\":\"\",\"pageNumber\":1,\"section\":\"\",\"questionHi\":\"\",\"questionEn\":\"\",\"options\":[\"\",\"\",\"\",\"\"],\"optionsHi\":[\"\",\"\",\"\",\"\"],\"optionsEn\":[\"\",\"\",\"\",\"\"],\"answer\":\"\",\"answerEvidenceSource\":\"\",\"answerEvidenceDetail\":\"\",\"solutionHi\":\"\",\"solutionEn\":\"\",\"solution\":\"\",\"hasVisualAsset\":false,\"visualDescription\":\"\",\"visualBbox\":[],\"confidence\":0.95,\"reviewRequired\":false}]}"
+  "5. explicit_label (Ans:, Correct Answer:, \u0938\u0939\u0940 \u0909\u0924\u094D\u0924\u0930:)",
+  'CRITICAL: Never silently assume option A. If answer cannot be verified confidently, set answer="", answerEvidenceSource="unverified", reviewRequired=true, confidence<=0.55.',
+  'Return STRICT JSON ONLY: {"pageSection":"...","questions":[{"questionNumber":"","pageNumber":1,"section":"","questionHi":"","questionEn":"","options":["","","",""],"optionsHi":["","","",""],"optionsEn":["","","",""],"answer":"","answerEvidenceSource":"","answerEvidenceDetail":"","solutionHi":"","solutionEn":"","solution":"","hasVisualAsset":false,"visualDescription":"","visualBbox":[],"confidence":0.95,"reviewRequired":false}]}'
 ].join("\n");
 
 function __ugCleanReadableMath(str) {
   if (!str) return "";
-  return String(str)
-    .replace(/\$(\d+)\s*\\frac\{([^}]+)\}\{([^}]+)\}\s*\\%\$/g, "$1($2/$3)%")
-    .replace(/\$\\frac\{([^}]+)\}\{([^}]+)\}\s*\\%\$/g, "($1/$2)%")
-    .replace(/\$\\frac\{([^}]+)\}\{([^}]+)\}\$/g, "($1/$2)")
-    .replace(/(\d+)\s*\\frac\{([^}]+)\}\{([^}]+)\}/g, "$1($2/$3)")
-    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1/$2)")
-    .replace(/\$([0-9.,+\-×÷=₹°\s]+)\\%\$/g, "$1%")
-    .replace(/\$([0-9.,₹\s]+)\$/g, "$1")
-    .replace(/\\%/g, "%")
-    .replace(/\\times/g, "×")
-    .replace(/\\div/g, "÷")
-    .replace(/\\sqrt\{([^}]+)\}/g, "√($1)")
-    .replace(/\\rightarrow|\\Rightarrow/g, "→");
+  return String(str).replace(/\$(\d+)\s*\\frac\{([^}]+)\}\{([^}]+)\}\s*\\%\$/g, "$1($2/$3)%").replace(/\$\\frac\{([^}]+)\}\{([^}]+)\}\s*\\%\$/g, "($1/$2)%").replace(/\$\\frac\{([^}]+)\}\{([^}]+)\}\$/g, "($1/$2)").replace(/(\d+)\s*\\frac\{([^}]+)\}\{([^}]+)\}/g, "$1($2/$3)").replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1/$2)").replace(/\$([0-9.,+\-\u00D7\u00F7=\u20B9\u00B0\s]+)\\%\$/g, "$1%").replace(/\$([0-9.,\u20B9\s]+)\$/g, "$1").replace(/\\%/g, "%").replace(/\\times/g, "\xD7").replace(/\\div/g, "\xF7").replace(/\\sqrt\{([^}]+)\}/g, "\u221A($1)").replace(/\\rightarrow|\\Rightarrow/g, "\u2192");
 }
 __name(__ugCleanReadableMath, "__ugCleanReadableMath");
+__name2(__ugCleanReadableMath, "__ugCleanReadableMath");
 
 function __ugRedactWorkerSecrets(input) {
-  if (input === null || input === undefined) return "";
-  return String(input)
-    .replace(/AIza[0-9A-Za-z\-_]{20,}/g, "[REDACTED_AIZA_KEY]")
-    .replace(/AQ\.[0-9A-Za-z_.\-]{20,}/g, "[REDACTED_AQ_KEY]")
-    .replace(/(Bearer\s+)[A-Za-z0-9._\-]{8,}/gi, "$1[REDACTED_TOKEN]")
-    .replace(/([?&]key=)[^&\s"']+/gi, "$1[REDACTED_KEY]");
+  if (input === null || input === void 0) return "";
+  return String(input).replace(/AIza[0-9A-Za-z\-_]{20,}/g, "[REDACTED_AIZA_KEY]").replace(/AQ\.[0-9A-Za-z_.\-]{20,}/g, "[REDACTED_AQ_KEY]").replace(/(Bearer\s+)[A-Za-z0-9._\-]{8,}/gi, "$1[REDACTED_TOKEN]").replace(/([?&]key=)[^&\s"']+/gi, "$1[REDACTED_KEY]");
 }
 __name(__ugRedactWorkerSecrets, "__ugRedactWorkerSecrets");
+__name2(__ugRedactWorkerSecrets, "__ugRedactWorkerSecrets");
 
 function __ugClampInt(val, min, max, fallback) {
   const n = Number(val);
@@ -1628,6 +1823,7 @@ function __ugClampInt(val, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 __name(__ugClampInt, "__ugClampInt");
+__name2(__ugClampInt, "__ugClampInt");
 
 function __ugSanitizeAdminConfig(raw, base) {
   const src = Object.assign({}, base || {
@@ -1641,7 +1837,6 @@ function __ugSanitizeAdminConfig(raw, base) {
     perKeyRpmLimit: STAGE3_LIMITS.defaultPerKeyRpm,
     paused: false
   }, raw || {});
-
   const q = String(src.extractionQuality || "balanced").toLowerCase();
   return {
     activeApiSlots: __ugClampInt(src.activeApiSlots, STAGE3_LIMITS.minSlots, STAGE3_LIMITS.maxSlots, STAGE3_LIMITS.defaultSlots),
@@ -1656,8 +1851,9 @@ function __ugSanitizeAdminConfig(raw, base) {
   };
 }
 __name(__ugSanitizeAdminConfig, "__ugSanitizeAdminConfig");
+__name2(__ugSanitizeAdminConfig, "__ugSanitizeAdminConfig");
 
-const __ugStage3State = {
+var __ugStage3State = {
   config: __ugSanitizeAdminConfig({}),
   slots: Array.from({ length: STAGE3_LIMITS.maxSlots }, (_, idx) => ({
     slotId: idx + 1,
@@ -1693,7 +1889,7 @@ const __ugStage3State = {
     rateLimitEvents: 0,
     lastUpdatedAt: Date.now()
   },
-  jobs: new Map(),
+  jobs: /* @__PURE__ */ new Map(),
   kvHydrated: false
 };
 
@@ -1701,7 +1897,6 @@ async function __ugResolveCallerPrincipal(request, env) {
   const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
   const masterEmail = String(env && env.MASTER_EMAIL || "unlimitegyantest2.0@gmail.com").trim().toLowerCase();
   const authHeader = String(request.headers.get("Authorization") || "").trim();
-
   if (authHeader.startsWith("Bearer ")) {
     const token = authHeader.slice(7).trim();
     const adminSecret = await resolveEnvString(env && env.ADMIN_API_TOKEN);
@@ -1718,6 +1913,7 @@ async function __ugResolveCallerPrincipal(request, env) {
   return { authenticated: false, invalidToken: false, isMaster: false, uid: "", email: "" };
 }
 __name(__ugResolveCallerPrincipal, "__ugResolveCallerPrincipal");
+__name2(__ugResolveCallerPrincipal, "__ugResolveCallerPrincipal");
 
 async function __ugHydrateStage3FromKv(env) {
   if (__ugStage3State.kvHydrated || !env || !env.PDF_EXTRACTOR_KV) return;
@@ -1736,9 +1932,11 @@ async function __ugHydrateStage3FromKv(env) {
         if (typeof p.modelOverride === "string") s.modelOverride = p.modelOverride.trim().slice(0, 48);
       });
     }
-  } catch (e) {}
+  } catch (e) {
+  }
 }
 __name(__ugHydrateStage3FromKv, "__ugHydrateStage3FromKv");
+__name2(__ugHydrateStage3FromKv, "__ugHydrateStage3FromKv");
 
 async function __ugPersistStage3ToKv(env) {
   if (!env || !env.PDF_EXTRACTOR_KV) return;
@@ -1746,21 +1944,28 @@ async function __ugPersistStage3ToKv(env) {
     await env.PDF_EXTRACTOR_KV.put("stage3:admin_state", JSON.stringify({
       config: __ugStage3State.config,
       slotPrefs: __ugStage3State.slots.map((s) => ({
-        slotId: s.slotId, enabled: s.enabled, label: s.label,
-        rpmLimit: s.rpmLimit, maxConcurrency: s.maxConcurrency, modelOverride: s.modelOverride
+        slotId: s.slotId,
+        enabled: s.enabled,
+        label: s.label,
+        rpmLimit: s.rpmLimit,
+        maxConcurrency: s.maxConcurrency,
+        modelOverride: s.modelOverride
       })),
       savedAt: Date.now()
     }));
-  } catch (e) {}
+  } catch (e) {
+  }
 }
 __name(__ugPersistStage3ToKv, "__ugPersistStage3ToKv");
+__name2(__ugPersistStage3ToKv, "__ugPersistStage3ToKv");
 
 function __ugPruneRpmWindow(slot, now) {
-  const cutoff = now - 60000;
+  const cutoff = now - 6e4;
   if (slot.requestTimestamps.length) slot.requestTimestamps = slot.requestTimestamps.filter((ts) => ts > cutoff);
   return slot.requestTimestamps.length;
 }
 __name(__ugPruneRpmWindow, "__ugPruneRpmWindow");
+__name2(__ugPruneRpmWindow, "__ugPruneRpmWindow");
 
 function __ugComputeSlotStatus(slot, now) {
   if (!slot.configured) return "unconfigured";
@@ -1775,6 +1980,7 @@ function __ugComputeSlotStatus(slot, now) {
   return "ready";
 }
 __name(__ugComputeSlotStatus, "__ugComputeSlotStatus");
+__name2(__ugComputeSlotStatus, "__ugComputeSlotStatus");
 
 function __ugSyncSlotsWithServerKeys(keyInfo) {
   const now = Date.now();
@@ -1787,7 +1993,7 @@ function __ugSyncSlotsWithServerKeys(keyInfo) {
     slot.configured = Boolean(k);
     slot.envName = m ? String(m.envName || "") : "";
     slot.maskedKey = m ? String(m.mask || "") : "";
-    slot.keyType = k.startsWith("AQ.") ? "AQ.2026" : (k.startsWith("AIza") ? "AIza" : "none");
+    slot.keyType = k.startsWith("AQ.") ? "AQ.2026" : k.startsWith("AIza") ? "AIza" : "none";
     const deadUntil = Number(keyDead403Map.get(i) || 0);
     if (deadUntil > slot.quarantinedUntil) slot.quarantinedUntil = deadUntil;
     const coolUntil = Number(keyCooldownMap.get(i) || 0);
@@ -1798,6 +2004,7 @@ function __ugSyncSlotsWithServerKeys(keyInfo) {
   return keys;
 }
 __name(__ugSyncSlotsWithServerKeys, "__ugSyncSlotsWithServerKeys");
+__name2(__ugSyncSlotsWithServerKeys, "__ugSyncSlotsWithServerKeys");
 
 function __ugApplyClientSlotOverrides(overrides) {
   if (!overrides || typeof overrides !== "object") return;
@@ -1809,6 +2016,7 @@ function __ugApplyClientSlotOverrides(overrides) {
   }
 }
 __name(__ugApplyClientSlotOverrides, "__ugApplyClientSlotOverrides");
+__name2(__ugApplyClientSlotOverrides, "__ugApplyClientSlotOverrides");
 
 function __ugBuildSafePoolSnapshot() {
   const now = Date.now();
@@ -1824,32 +2032,54 @@ function __ugBuildSafePoolSnapshot() {
     if (status === "quarantined_403") quarantinedCount++;
     activeInFlight += s.inFlight;
     return {
-      slotId: s.slotId, label: s.label, configured: s.configured, enabled: s.enabled,
-      envName: s.envName, maskedKey: s.maskedKey, keyType: s.keyType, status,
-      rpmUsed, rpmLimit: Math.min(s.rpmLimit, cfg.perKeyRpmLimit), slotRpmLimit: s.rpmLimit,
-      inFlight: s.inFlight, maxConcurrency: Math.min(s.maxConcurrency, cfg.perKeyMaxConcurrency),
-      slotMaxConcurrency: s.maxConcurrency, modelOverride: s.modelOverride,
-      totalRequests: s.totalRequests, successCount: s.successCount, errorCount: s.errorCount,
-      rateLimitCount: s.rateLimitCount, retryCount: s.retryCount, consecutiveFailures: s.consecutiveFailures,
-      cooldownRemainingSec: s.cooldownUntil > now ? Math.ceil((s.cooldownUntil - now) / 1000) : 0,
-      quarantineRemainingSec: s.quarantinedUntil > now ? Math.ceil((s.quarantinedUntil - now) / 1000) : 0,
-      lastLatencyMs: s.lastLatencyMs, lastModelUsed: s.lastModelUsed,
-      lastError: __ugRedactWorkerSecrets(s.lastError), lastUsedAt: s.lastUsedAt
+      slotId: s.slotId,
+      label: s.label,
+      configured: s.configured,
+      enabled: s.enabled,
+      envName: s.envName,
+      maskedKey: s.maskedKey,
+      keyType: s.keyType,
+      status,
+      rpmUsed,
+      rpmLimit: Math.min(s.rpmLimit, cfg.perKeyRpmLimit),
+      slotRpmLimit: s.rpmLimit,
+      inFlight: s.inFlight,
+      maxConcurrency: Math.min(s.maxConcurrency, cfg.perKeyMaxConcurrency),
+      slotMaxConcurrency: s.maxConcurrency,
+      modelOverride: s.modelOverride,
+      totalRequests: s.totalRequests,
+      successCount: s.successCount,
+      errorCount: s.errorCount,
+      rateLimitCount: s.rateLimitCount,
+      retryCount: s.retryCount,
+      consecutiveFailures: s.consecutiveFailures,
+      cooldownRemainingSec: s.cooldownUntil > now ? Math.ceil((s.cooldownUntil - now) / 1e3) : 0,
+      quarantineRemainingSec: s.quarantinedUntil > now ? Math.ceil((s.quarantinedUntil - now) / 1e3) : 0,
+      lastLatencyMs: s.lastLatencyMs,
+      lastModelUsed: s.lastModelUsed,
+      lastError: __ugRedactWorkerSecrets(s.lastError),
+      lastUsedAt: s.lastUsedAt
     };
   });
   return {
-    configuredCount, enabledCount, activeSlotsEffective: Math.min(enabledCount, cfg.activeApiSlots),
-    readyCount, coolingCount, quarantinedCount, activeInFlight, slots
+    configuredCount,
+    enabledCount,
+    activeSlotsEffective: Math.min(enabledCount, cfg.activeApiSlots),
+    readyCount,
+    coolingCount,
+    quarantinedCount,
+    activeInFlight,
+    slots
   };
 }
 __name(__ugBuildSafePoolSnapshot, "__ugBuildSafePoolSnapshot");
+__name2(__ugBuildSafePoolSnapshot, "__ugBuildSafePoolSnapshot");
 
 function __ugAcquireQuotaAwareSlot(keys, preferredSlotId, triedSlotIds) {
   const now = Date.now();
   const maxActive = Math.max(1, Math.min(STAGE3_LIMITS.maxSlots, __ugStage3State.config.activeApiSlots));
   const enabledConfigured = __ugStage3State.slots.filter((s) => s.configured && s.enabled && keys[s.slotId - 1]).slice(0, maxActive);
   if (!enabledConfigured.length) return { slot: null, reason: "No enabled Gemini API slots available.", retryAfterMs: 0 };
-
   let soonestWaitMs = 0;
   const eligible = [];
   for (const s of enabledConfigured) {
@@ -1863,7 +2093,7 @@ function __ugAcquireQuotaAwareSlot(keys, preferredSlotId, triedSlotIds) {
     }
     if (status === "rpm_limited") {
       const oldest = s.requestTimestamps[0] || now;
-      const wait = Math.max(1000, (oldest + 60000) - now);
+      const wait = Math.max(1e3, oldest + 6e4 - now);
       if (!soonestWaitMs || wait < soonestWaitMs) soonestWaitMs = wait;
       continue;
     }
@@ -1881,13 +2111,14 @@ function __ugAcquireQuotaAwareSlot(keys, preferredSlotId, triedSlotIds) {
     if (pinned) return { slot: pinned, apiKey: keys[pinned.slotId - 1] };
   }
   eligible.sort((a, b) => {
-    const aScore = a.inFlight * 100 + (a.requestTimestamps.length / Math.max(1, a.rpmLimit)) * 50 + a.consecutiveFailures * 35 + (a.lastUsedAt / 1e13);
-    const bScore = b.inFlight * 100 + (b.requestTimestamps.length / Math.max(1, b.rpmLimit)) * 50 + b.consecutiveFailures * 35 + (b.lastUsedAt / 1e13);
+    const aScore = a.inFlight * 100 + a.requestTimestamps.length / Math.max(1, a.rpmLimit) * 50 + a.consecutiveFailures * 35 + a.lastUsedAt / 1e13;
+    const bScore = b.inFlight * 100 + b.requestTimestamps.length / Math.max(1, b.rpmLimit) * 50 + b.consecutiveFailures * 35 + b.lastUsedAt / 1e13;
     return aScore - bScore;
   });
   return { slot: eligible[0], apiKey: keys[eligible[0].slotId - 1] };
 }
 __name(__ugAcquireQuotaAwareSlot, "__ugAcquireQuotaAwareSlot");
+__name2(__ugAcquireQuotaAwareSlot, "__ugAcquireQuotaAwareSlot");
 
 function __ugPickModelsForQuality(quality, requestedModel) {
   const q = String(quality || __ugStage3State.config.extractionQuality || "balanced").toLowerCase();
@@ -1896,12 +2127,15 @@ function __ugPickModelsForQuality(quality, requestedModel) {
     const highPref = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
     const merged = [];
     if (requestedModel && !SLOW_OR_PAID_OR_DEAD_RE.test(requestedModel)) merged.push(requestedModel);
-    highPref.concat(baseOrder).forEach((m) => { if (!merged.includes(m)) merged.push(m); });
+    highPref.concat(baseOrder).forEach((m) => {
+      if (!merged.includes(m)) merged.push(m);
+    });
     return merged;
   }
   return baseOrder;
 }
 __name(__ugPickModelsForQuality, "__ugPickModelsForQuality");
+__name2(__ugPickModelsForQuality, "__ugPickModelsForQuality");
 
 async function __ugCallGeminiStage3Pool(keys, basePayload, opts) {
   opts = opts || {};
@@ -1911,15 +2145,14 @@ async function __ugCallGeminiStage3Pool(keys, basePayload, opts) {
   const quality = opts.extractionQuality || cfg.extractionQuality || "balanced";
   const tokenCap = quality === "fast" ? 4096 : 8192;
   const models = __ugPickModelsForQuality(quality, opts.requestedModel || "");
-  const triedSlots = new Set();
+  const triedSlots = /* @__PURE__ */ new Set();
   const tStart = Date.now();
   let lastStatus = 503, lastError = "No active API slot succeeded.", lastModel = models[0], retriesUsed = 0;
-
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (attempt > 0) {
       retriesUsed++;
       __ugStage3State.metrics.retryCount++;
-      const backoffMs = Math.min(8000, 700 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 250));
+      const backoffMs = Math.min(8e3, 700 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 250));
       await new Promise((r) => setTimeout(r, backoffMs));
     }
     const pick = __ugAcquireQuotaAwareSlot(keys, attempt === 0 ? opts.preferredSlotId : null, triedSlots);
@@ -1929,32 +2162,42 @@ async function __ugCallGeminiStage3Pool(keys, basePayload, opts) {
         await new Promise((r) => setTimeout(r, Math.min(3500, pick.retryAfterMs || 1500)));
         continue;
       }
-      return { ok: false, status: 429, error: pick.reason, retryAfterSec: Math.max(2, Math.ceil((pick.retryAfterMs || 3000) / 1000)), retriesUsed, latencyMs: Date.now() - tStart };
+      return { ok: false, status: 429, error: pick.reason, retryAfterSec: Math.max(2, Math.ceil((pick.retryAfterMs || 3e3) / 1e3)), retriesUsed, latencyMs: Date.now() - tStart };
     }
     const slot = pick.slot;
     const modelId = slot.modelOverride || models[attempt % models.length];
     lastModel = modelId;
     triedSlots.add(slot.slotId);
-
     const now = Date.now();
-    slot.inFlight++; slot.totalRequests++; slot.lastUsedAt = now; slot.requestTimestamps.push(now);
-    __ugStage3State.metrics.totalRequests++; __ugStage3State.metrics.lastUpdatedAt = now;
-
+    slot.inFlight++;
+    slot.totalRequests++;
+    slot.lastUsedAt = now;
+    slot.requestTimestamps.push(now);
+    __ugStage3State.metrics.totalRequests++;
+    __ugStage3State.metrics.lastUpdatedAt = now;
     const ctrl = new AbortController();
-    const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs);
+    const tm = setTimeout(() => {
+      try {
+        ctrl.abort();
+      } catch (e) {
+      }
+    }, timeoutMs);
     const reqStart = Date.now();
-
     try {
       const sendPayload = buildFastPayloadForModel(basePayload, modelId, tokenCap);
       const gResp = await fetchGeminiWithVertexSmart(pick.apiKey, slot.slotId - 1, modelId, sendPayload, ":generateContent", ctrl.signal);
       clearTimeout(tm);
       const dt = Date.now() - reqStart;
-
       if (gResp.ok) {
         const bodyTxt = await gResp.text();
         slot.inFlight = Math.max(0, slot.inFlight - 1);
-        slot.successCount++; slot.consecutiveFailures = 0; slot.cooldownUntil = 0; slot.quarantinedUntil = 0;
-        slot.lastLatencyMs = dt; slot.lastModelUsed = modelId; slot.lastError = "";
+        slot.successCount++;
+        slot.consecutiveFailures = 0;
+        slot.cooldownUntil = 0;
+        slot.quarantinedUntil = 0;
+        slot.lastLatencyMs = dt;
+        slot.lastModelUsed = modelId;
+        slot.lastError = "";
         __ugStage3State.metrics.successfulRequests++;
         recordModelSpeed(modelId, dt);
         keyCooldownMap.delete(slot.slotId - 1);
@@ -1962,114 +2205,128 @@ async function __ugCallGeminiStage3Pool(keys, basePayload, opts) {
         modelCooldownMap.delete(modelId);
         return { ok: true, bodyText: bodyTxt, modelId, slotId: slot.slotId, totalKeys: keys.length, retriesUsed, latencyMs: Date.now() - tStart, ttfbMs: dt };
       }
-
       lastStatus = gResp.status;
       const errTxt = __ugRedactWorkerSecrets(await gResp.text().catch(() => ""));
       lastError = `HTTP ${lastStatus} on slot #${slot.slotId} (${modelId}): ${errTxt.slice(0, 160)}`;
       slot.inFlight = Math.max(0, slot.inFlight - 1);
-      slot.errorCount++; slot.consecutiveFailures++; slot.lastError = lastError; slot.lastLatencyMs = dt;
+      slot.errorCount++;
+      slot.consecutiveFailures++;
+      slot.lastError = lastError;
+      slot.lastLatencyMs = dt;
       __ugStage3State.metrics.failedRequests++;
-
       if (lastStatus === 401 || lastStatus === 403) {
-        const qUntil = Date.now() + 6 * 3600 * 1000;
+        const qUntil = Date.now() + 6 * 3600 * 1e3;
         slot.quarantinedUntil = qUntil;
         keyDead403Map.set(slot.slotId - 1, qUntil);
         continue;
       }
-      if (lastStatus === 404) { disabledModelMap.set(modelId, Date.now() + 3600 * 1000); continue; }
+      if (lastStatus === 404) {
+        disabledModelMap.set(modelId, Date.now() + 3600 * 1e3);
+        continue;
+      }
       if (lastStatus === 429) {
-        slot.rateLimitCount++; __ugStage3State.metrics.rateLimitEvents++;
+        slot.rateLimitCount++;
+        __ugStage3State.metrics.rateLimitEvents++;
         const ra = Number(gResp.headers.get("Retry-After") || 0);
         const coolSec = ra > 0 ? Math.min(60, ra) : Math.min(60, 12 * Math.pow(2, Math.min(3, slot.consecutiveFailures - 1)));
-        const coolUntil = Date.now() + coolSec * 1000;
-        slot.cooldownUntil = coolUntil; keyCooldownMap.set(slot.slotId - 1, coolUntil);
+        const coolUntil = Date.now() + coolSec * 1e3;
+        slot.cooldownUntil = coolUntil;
+        keyCooldownMap.set(slot.slotId - 1, coolUntil);
         continue;
       }
       if (lastStatus >= 500) {
-        slot.cooldownUntil = Date.now() + Math.min(45, 8 * Math.pow(2, Math.min(2, slot.consecutiveFailures - 1))) * 1000;
-        modelCooldownMap.set(modelId, Date.now() + 15000);
+        slot.cooldownUntil = Date.now() + Math.min(45, 8 * Math.pow(2, Math.min(2, slot.consecutiveFailures - 1))) * 1e3;
+        modelCooldownMap.set(modelId, Date.now() + 15e3);
         continue;
       }
       break;
     } catch (err) {
       clearTimeout(tm);
       slot.inFlight = Math.max(0, slot.inFlight - 1);
-      slot.errorCount++; slot.consecutiveFailures++;
+      slot.errorCount++;
+      slot.consecutiveFailures++;
       const msg = err && err.name === "AbortError" ? `Timeout after ${timeoutMs}ms` : __ugRedactWorkerSecrets(err && err.message ? err.message : err);
-      lastStatus = 504; lastError = `Slot #${slot.slotId} (${modelId}): ${msg}`;
+      lastStatus = 504;
+      lastError = `Slot #${slot.slotId} (${modelId}): ${msg}`;
       slot.lastError = lastError;
-      slot.cooldownUntil = Date.now() + Math.min(30000, 6000 * slot.consecutiveFailures);
+      slot.cooldownUntil = Date.now() + Math.min(3e4, 6e3 * slot.consecutiveFailures);
       __ugStage3State.metrics.failedRequests++;
     }
   }
   return { ok: false, status: lastStatus, error: __ugRedactWorkerSecrets(lastError), lastModelTried: lastModel, retriesUsed, latencyMs: Date.now() - tStart };
 }
 __name(__ugCallGeminiStage3Pool, "__ugCallGeminiStage3Pool");
+__name2(__ugCallGeminiStage3Pool, "__ugCallGeminiStage3Pool");
 
 function __ugFixHindi(input) {
   if (!input) return "";
   const s = String(input).normalize("NFC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u200B-\u200F\uFEFF]/g, "");
   if (!/[\u0900-\u097F]/.test(s) || /\[IMG_CODE:data:image\/|<table\b/i.test(s)) return s.trim();
-  return s
-    .replace(/([\u0915-\u0939\u0958-\u095F])\s+([\u093E-\u094C\u0943\u0944\u0945\u0947\u0948\u094B\u094C\u0902\u0901\u0903\u094D])/g, "$1$2")
-    .replace(/([\u0915-\u0939\u0958-\u095F]\u094D)\s+([\u0915-\u0939\u0958-\u095F])/g, "$1$2")
-    .replace(/[ \t]{2,}/g, " ").trim();
+  return s.replace(/([\u0915-\u0939\u0958-\u095F])\s+([\u093E-\u094C\u0943\u0944\u0945\u0947\u0948\u094B\u094C\u0902\u0901\u0903\u094D])/g, "$1$2").replace(/([\u0915-\u0939\u0958-\u095F]\u094D)\s+([\u0915-\u0939\u0958-\u095F])/g, "$1$2").replace(/[ \t]{2,}/g, " ").trim();
 }
 __name(__ugFixHindi, "__ugFixHindi");
+__name2(__ugFixHindi, "__ugFixHindi");
 
 function __ugStripNoise(raw) {
   if (!raw) return "";
-  return String(raw)
-    .replace(/(?:^|\n)\s*(?:Roll\s*Number|Candidate\s*Name|Test\s*Center\s*Name|Community|Test\s*Date|Test\s*Time|Subject|Application\s*Photograph|Exam\s*Day\s*Photograph)\b[^\n]*/gi, "")
-    .replace(/Join\s*Tele(?:g)?ram\s*[\-–—:]*\s*Science\s*By\s*Neeraj\s*Sir/gi, "")
-    .replace(/\b(?:Question\s*ID|Option\s*[1-4]\s*ID|Chosen\s*Option|Status)\s*[:\-]?\s*[A-Za-z0-9\-]+/gi, "")
-    .replace(/\n{3,}/g, "\n\n").trim();
+  return String(raw).replace(/(?:^|\n)\s*(?:Roll\s*Number|Candidate\s*Name|Test\s*Center\s*Name|Community|Test\s*Date|Test\s*Time|Subject|Application\s*Photograph|Exam\s*Day\s*Photograph)\b[^\n]*/gi, "").replace(/Join\s*Tele(?:g)?ram\s*[\-\u2013\u2014:]*\s*Science\s*By\s*Neeraj\s*Sir/gi, "").replace(/\b(?:Question\s*ID|Option\s*[1-4]\s*ID|Chosen\s*Option|Status)\s*[:\-]?\s*[A-Za-z0-9\-]+/gi, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 __name(__ugStripNoise, "__ugStripNoise");
+__name2(__ugStripNoise, "__ugStripNoise");
 
 function __ugPipeTablesToHtml(text) {
   if (!text || !String(text).includes("|")) return String(text || "");
   const lines = String(text).split("\n"), out = [];
   let rows = [];
-  const esc = (c) => String(c || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const flush = () => {
+  const esc = /* @__PURE__ */ __name((c) => String(c || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"), "esc");
+  const flush = /* @__PURE__ */ __name(() => {
     if (!rows.length) return;
-    if (rows.length === 1 && rows[0].length < 2) { out.push(rows[0].join(" | ")); rows = []; return; }
+    if (rows.length === 1 && rows[0].length < 2) {
+      out.push(rows[0].join(" | "));
+      rows = [];
+      return;
+    }
     let html = '<div style="overflow-x:auto; margin:10px 0;"><table style="width:100%; border-collapse:collapse; border:2px solid #334155; background:#ffffff; font-size:0.92rem; text-align:center;">';
     rows.forEach((cells, idx) => {
       const bg = idx === 0 ? "background:#e0f2fe; font-weight:900; color:#0f172a;" : "background:#ffffff; font-weight:700; color:#1e293b;";
       html += `<tr style="${bg}">${cells.map((c) => `<td style="border:1px solid #94a3b8; padding:8px 12px;">${esc(c)}</td>`).join("")}</tr>`;
     });
     html += "</table></div>";
-    out.push(html); rows = [];
-  };
+    out.push(html);
+    rows = [];
+  }, "flush");
   for (const ln of lines) {
     const t = ln.trim(), pipes = (t.match(/\|/g) || []).length;
-    if (pipes >= 2 && !/Question\s*ID|Option\s*1\s*ID|Chosen\s*Option/i.test(t) && !/^\|\s*हल\s*[ः:]/i.test(t)) {
+    if (pipes >= 2 && !/Question\s*ID|Option\s*1\s*ID|Chosen\s*Option/i.test(t) && !/^\|\s*\u0939\u0932\s*[\u0903:]/i.test(t)) {
       const cells = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()).filter((c) => c !== "" || pipes >= 3);
       if (cells.every((c) => /^[\-:\s]+$/.test(c))) continue;
-      if (cells.length >= 2) { rows.push(cells); continue; }
+      if (cells.length >= 2) {
+        rows.push(cells);
+        continue;
+      }
     }
-    flush(); out.push(ln);
+    flush();
+    out.push(ln);
   }
   flush();
   return out.join("\n");
 }
 __name(__ugPipeTablesToHtml, "__ugPipeTablesToHtml");
+__name2(__ugPipeTablesToHtml, "__ugPipeTablesToHtml");
 
 function __ugNormAnswer(raw) {
   const c = String(raw || "").trim().replace(/[\(\)\[\]\.\s]/g, "").toUpperCase();
-  return __UG_PDF_OPT_LETTERS.includes(c) ? c : (__UG_PDF_MAP_CODE[c] || "");
+  return __UG_PDF_OPT_LETTERS.includes(c) ? c : __UG_PDF_MAP_CODE[c] || "";
 }
 __name(__ugNormAnswer, "__ugNormAnswer");
+__name2(__ugNormAnswer, "__ugNormAnswer");
 
 function __ugMatchSolutionAnswer(solText, options) {
   if (!solText) return "";
   const s = String(solText);
-  const m =
-    s.match(/(?:सही\s*(?:उत्तर|विकल्प)|Correct\s*(?:Answer|Option))\s*[:\-]?\s*(?:विकल्प|Option)?\s*\(?\s*([A-Da-d1-4\u0905-\u0926])\s*\)?/i) ||
-    s.match(/(?:विकल्प|Option|Ans(?:wer)?)\s*\(?\s*([A-Da-d1-4\u0905-\u0926])\s*\)?\s*(?:सही|correct|उत्तर|—|-)/i) ||
-    s.match(/(?:^|\n)\s*✅[^\n]*?\(\s*([A-Da-d1-4\u0905-\u0926])\s*\)/i);
+  const m = s.match(/(?:\u0938\u0939\u0940\s*(?:\u0909\u0924\u094D\u0924\u0930|\u0935\u093F\u0915\u0932\u094D\u092A)|Correct\s*(?:Answer|Option))\s*[:\-]?\s*(?:\u0935\u093F\u0915\u0932\u094D\u092A|Option)?\s*\(?\s*([A-Da-d1-4\u0905-\u0926])\s*\)?/i) ||
+    s.match(/(?:\u0935\u093F\u0915\u0932\u094D\u092A|Option|Ans(?:wer)?)\s*\(?\s*([A-Da-d1-4\u0905-\u0926])\s*\)?\s*(?:\u0938\u0939\u0940|correct|\u0909\u0924\u094D\u0924\u0930|\u2014|-)/i) ||
+    s.match(/(?:^|\n)\s*\u2705[^\n]*?\(\s*([A-Da-d1-4\u0905-\u0926])\s*\)/i);
   if (m) return __ugNormAnswer(m[1]);
   if (Array.isArray(options) && options.length === 4) {
     const tail = s.slice(-140).toLowerCase();
@@ -2083,6 +2340,7 @@ function __ugMatchSolutionAnswer(solText, options) {
   return "";
 }
 __name(__ugMatchSolutionAnswer, "__ugMatchSolutionAnswer");
+__name2(__ugMatchSolutionAnswer, "__ugMatchSolutionAnswer");
 
 function __ugFormatBilingualOption(hiVal, enVal, fallbackVal) {
   const h = __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(hiVal || "")));
@@ -2096,63 +2354,57 @@ function __ugFormatBilingualOption(hiVal, enVal, fallbackVal) {
   return h || e || f || "";
 }
 __name(__ugFormatBilingualOption, "__ugFormatBilingualOption");
+__name2(__ugFormatBilingualOption, "__ugFormatBilingualOption");
 
 function __ugSanitizeBbox(raw) {
   if (!Array.isArray(raw) || raw.length !== 4) return null;
-  const nums = raw.map((v) => Math.max(0, Math.min(1000, Math.round(Number(v)))));
+  const nums = raw.map((v) => Math.max(0, Math.min(1e3, Math.round(Number(v)))));
   if (nums.some((n) => !Number.isFinite(n))) return null;
   if (nums[2] - nums[0] < 25 || nums[3] - nums[1] < 25) return null;
   return nums;
 }
 __name(__ugSanitizeBbox, "__ugSanitizeBbox");
+__name2(__ugSanitizeBbox, "__ugSanitizeBbox");
 
 function __ugNormQuestion(rq, ctx) {
   const questionHi = __ugFixHindi(__ugCleanReadableMath(__ugPipeTablesToHtml(__ugStripNoise(rq.questionHi || ""))));
   const questionEn = __ugCleanReadableMath(__ugPipeTablesToHtml(__ugStripNoise(rq.questionEn || "")));
   const rawOpts = Array.isArray(rq.options) ? rq.options : ["", "", "", ""];
-  const optionsHi = Array.isArray(rq.optionsHi) && rq.optionsHi.length === 4
-    ? rq.optionsHi.map((x, i) => __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(x || rawOpts[i] || ""))))
-    : [0, 1, 2, 3].map((i) => __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(rawOpts[i] || ""))));
-  const optionsEn = Array.isArray(rq.optionsEn) && rq.optionsEn.length === 4
-    ? rq.optionsEn.map((x, i) => __ugCleanReadableMath(__ugStripNoise(x || rawOpts[i] || "")))
-    : [0, 1, 2, 3].map((i) => __ugCleanReadableMath(__ugStripNoise(rawOpts[i] || "")));
+  const optionsHi = Array.isArray(rq.optionsHi) && rq.optionsHi.length === 4 ? rq.optionsHi.map((x, i) => __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(x || rawOpts[i] || "")))) : [0, 1, 2, 3].map((i) => __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(rawOpts[i] || ""))));
+  const optionsEn = Array.isArray(rq.optionsEn) && rq.optionsEn.length === 4 ? rq.optionsEn.map((x, i) => __ugCleanReadableMath(__ugStripNoise(x || rawOpts[i] || ""))) : [0, 1, 2, 3].map((i) => __ugCleanReadableMath(__ugStripNoise(rawOpts[i] || "")));
   const options = [0, 1, 2, 3].map((i) => __ugFormatBilingualOption(optionsHi[i], optionsEn[i], rawOpts[i]));
-
   const solutionHi = __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(rq.solutionHi || "")));
   const solutionEn = __ugCleanReadableMath(__ugStripNoise(rq.solutionEn || ""));
   const fallbackSol = __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(rq.solution || "")));
-  const solution = (solutionHi && solutionEn)
-    ? `🇮🇳 [हिन्दी Master Solution]\n${solutionHi}\n\n🇬🇧 [English Master Solution]\n${solutionEn}`
-    : (solutionHi || solutionEn || fallbackSol);
+  const solution = solutionHi && solutionEn ? `\u{1F1EE}\u{1F1F3} [\u0939\u093F\u0928\u094D\u0926\u0940 Master Solution]
+${solutionHi}
 
+\u{1F1EC}\u{1F1E7} [English Master Solution]
+${solutionEn}` : solutionHi || solutionEn || fallbackSol;
   const geminiAns = __ugNormAnswer(rq.answer);
   const solAns = __ugMatchSolutionAnswer(solution, optionsEn);
   const srcType = String(rq.answerEvidenceSource || "").trim();
   const hasReliableSrc = Boolean(geminiAns && srcType && srcType !== "unverified");
   const finalAns = hasReliableSrc ? geminiAns : solAns;
-  const finalSource = hasReliableSrc ? srcType : (solAns ? "solution_match" : "unverified");
+  const finalSource = hasReliableSrc ? srcType : solAns ? "solution_match" : "unverified";
   const conflict = Boolean(hasReliableSrc && solAns && geminiAns !== solAns);
-  const rawConf = typeof rq.confidence === "number" ? Math.max(0, Math.min(1, rq.confidence)) : (finalAns ? 0.88 : 0.45);
-  const conf = conflict ? Math.min(rawConf, 0.65) : (finalAns ? rawConf : Math.min(rawConf, 0.45));
-
+  const rawConf = typeof rq.confidence === "number" ? Math.max(0, Math.min(1, rq.confidence)) : finalAns ? 0.88 : 0.45;
+  const conf = conflict ? Math.min(rawConf, 0.65) : finalAns ? rawConf : Math.min(rawConf, 0.45);
   const reviewReasons = [];
-  if (!finalAns) reviewReasons.push("Unverified answer — manual review required.");
+  if (!finalAns) reviewReasons.push("Unverified answer \u2014 manual review required.");
   if (conflict) reviewReasons.push(`Conflicting evidence: model=${geminiAns}, solution=${solAns}`);
   if (options.some((o) => !o)) reviewReasons.push("One or more options missing.");
-
   const visualBbox = __ugSanitizeBbox(rq.visualBbox);
   const img = rq.image || (rq.hasVisualAsset && ctx.croppedImages && ctx.croppedImages[0] ? ctx.croppedImages[0] : "");
   if (rq.hasVisualAsset && !img && !visualBbox) reviewReasons.push("Visual diagram/graph detected; verify cropped image.");
   const reviewRequired = Boolean(rq.reviewRequired || !finalAns || conflict || reviewReasons.length > 0 || conf < 0.8);
-
-  const cleanQNum = rq.questionNumber != null
-    ? String(rq.questionNumber).replace(/^(?:Q(?:uestion)?|प्र(?:श्न)?)\s*(?:No\.?|क्र\.?)?\s*[\.\-:]?\s*/i, "").trim()
-    : null;
-
+  const cleanQNum = rq.questionNumber != null ? String(rq.questionNumber).replace(/^(?:Q(?:uestion)?|\u092A\u094D\u0930(?:\u0936\u094D\u0928)?)\s*(?:No\.?|\u0915\u094D\u0930\.?)?\s*[\.\-:]?\s*/i, "").trim() : null;
   return {
     id: `cf_p${ctx.pageNumber || 1}_q${ctx.idx + 1}_${Date.now().toString(36)}`,
     section: String(rq.section || ctx.section || "RRB ALP PYQ").trim(),
-    questionHi, questionEn, options,
+    questionHi,
+    questionEn,
+    options,
     optionsHi,
     optionsEn,
     answer: finalAns,
@@ -2160,27 +2412,28 @@ function __ugNormQuestion(rq, ctx) {
     solutionEn,
     solution,
     image: img,
-    confidence: Number(conf.toFixed(3)), reviewRequired,
+    confidence: Number(conf.toFixed(3)),
+    reviewRequired,
     questionNumber: cleanQNum || null,
     pageNumber: rq.pageNumber ?? ctx.pageNumber ?? 1,
     hasVisualAsset: Boolean(rq.hasVisualAsset || img || visualBbox),
     visualDescription: String(rq.visualDescription || "").trim(),
-    visualBbox: visualBbox || undefined,
+    visualBbox: visualBbox || void 0,
     answerEvidence: { source: finalSource, detail: String(rq.answerEvidenceDetail || (solAns ? `Matched option ${solAns} in solution` : "")) },
     reviewReasons
   };
 }
 __name(__ugNormQuestion, "__ugNormQuestion");
+__name2(__ugNormQuestion, "__ugNormQuestion");
 
 function __ugExtractJsonFromGeminiBody(rawText) {
   const data = JSON.parse(rawText);
-  const outText = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [])
-    .filter((p) => p && !p.thought && typeof p.text === "string")
-    .map((p) => p.text).join("").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const outText = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || []).filter((p) => p && !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
   const fb = outText.indexOf("{"), lb = outText.lastIndexOf("}");
   return JSON.parse(fb !== -1 && lb > fb ? outText.slice(fb, lb + 1) : outText);
 }
 __name(__ugExtractJsonFromGeminiBody, "__ugExtractJsonFromGeminiBody");
+__name2(__ugExtractJsonFromGeminiBody, "__ugExtractJsonFromGeminiBody");
 
 function __ugCanAccessJob(job, principal, requireAuth) {
   if (!job) return false;
@@ -2190,53 +2443,57 @@ function __ugCanAccessJob(job, principal, requireAuth) {
   return Boolean(job.ownerUid && job.ownerUid === principal.uid);
 }
 __name(__ugCanAccessJob, "__ugCanAccessJob");
+__name2(__ugCanAccessJob, "__ugCanAccessJob");
 
 async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/pdf-extract/")) return null;
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: baseCorsHeaders });
-
   await __ugHydrateStage3FromKv(env);
   const requireAuth = String(env && env.REQUIRE_AUTH || "false").toLowerCase() === "true";
   const principal = await __ugResolveCallerPrincipal(request, env);
   if (principal.invalidToken) {
     return jsonResp({ ok: false, error: "Unauthorized: " + principal.reason }, 401, baseCorsHeaders);
   }
-
   const keyInfo = await collectAll20Keys(env, request, null);
   const keys = __ugSyncSlotsWithServerKeys(keyInfo);
-
-  // 1. Public Health Endpoint (zero secrets exposed)
   if (url.pathname === "/api/pdf-extract/health" && request.method === "GET") {
     const snap = __ugBuildSafePoolSnapshot();
     return jsonResp({
-      ok: true, stage: 5, service: "cf-edge-pdf-extractor-stage5",
-      workerVersion: WORKER_VERSION, keySlotsConfigured: snap.configuredCount,
-      activeApiSlots: snap.activeSlotsEffective, readySlots: snap.readyCount,
-      coolingSlots: snap.coolingCount, quarantined403Keys: snap.quarantinedCount,
-      aizaKeysCount: keyInfo.aizaCount, aq2026KeysCount: keyInfo.aqCount,
+      ok: true,
+      stage: 5,
+      service: "cf-edge-pdf-extractor-stage5",
+      workerVersion: WORKER_VERSION,
+      keySlotsConfigured: snap.configuredCount,
+      activeApiSlots: snap.activeSlotsEffective,
+      readySlots: snap.readyCount,
+      coolingSlots: snap.coolingCount,
+      quarantined403Keys: snap.quarantinedCount,
+      aizaKeysCount: keyInfo.aizaCount,
+      aq2026KeysCount: keyInfo.aqCount,
       kvEnabled: Boolean(env && env.PDF_EXTRACTOR_KV),
-      config: __ugStage3State.config, limits: STAGE3_LIMITS, models: SUB_1S_FAST_MODELS
+      config: __ugStage3State.config,
+      limits: STAGE3_LIMITS,
+      models: SUB_1S_FAST_MODELS
     }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
   }
-
-  // 2. Monitoring Status (filters jobs by owner principal)
   if (url.pathname === "/api/pdf-extract/admin/status" && request.method === "GET") {
     if (requireAuth && !principal.authenticated) {
-      return jsonResp({ ok: false, error: "Unauthorized — Admin authentication required." }, 401, baseCorsHeaders);
+      return jsonResp({ ok: false, error: "Unauthorized \u2014 Admin authentication required." }, 401, baseCorsHeaders);
     }
     const pool = __ugBuildSafePoolSnapshot();
-    const visibleJobs = [...__ugStage3State.jobs.values()]
-      .filter((j) => __ugCanAccessJob(j, principal, requireAuth))
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 20);
+    const visibleJobs = [...__ugStage3State.jobs.values()].filter((j) => __ugCanAccessJob(j, principal, requireAuth)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 20);
     return jsonResp({
-      ok: true, stage: 5, workerVersion: WORKER_VERSION,
-      config: __ugStage3State.config, limits: STAGE3_LIMITS,
-      metrics: __ugStage3State.metrics, pool, jobs: visibleJobs
+      ok: true,
+      stage: 5,
+      workerVersion: WORKER_VERSION,
+      config: __ugStage3State.config,
+      limits: STAGE3_LIMITS,
+      metrics: __ugStage3State.metrics,
+      pool,
+      jobs: visibleJobs
     }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
   }
-
-  // 3. Single Job Access with Strict Ownership Isolation
   const singleJobMatch = url.pathname.match(/^\/api\/pdf-extract\/jobs\/([a-zA-Z0-9_-]{3,80})$/);
   if (singleJobMatch && request.method === "GET") {
     const jobId = singleJobMatch[1];
@@ -2250,60 +2507,56 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
     }
     return jsonResp({ ok: true, job }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
   }
-
   if (url.pathname === "/api/pdf-extract/jobs" && request.method === "GET") {
     if (requireAuth && !principal.authenticated) {
-      return jsonResp({ ok: false, error: "Unauthorized — Login required." }, 401, baseCorsHeaders);
+      return jsonResp({ ok: false, error: "Unauthorized \u2014 Login required." }, 401, baseCorsHeaders);
     }
-    const jobs = [...__ugStage3State.jobs.values()]
-      .filter((j) => __ugCanAccessJob(j, principal, requireAuth))
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 30);
+    const jobs = [...__ugStage3State.jobs.values()].filter((j) => __ugCanAccessJob(j, principal, requireAuth)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 30);
     return jsonResp({ ok: true, count: jobs.length, jobs }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
   }
-
   if (request.method !== "POST") {
     return jsonResp({ ok: false, error: "Method Not Allowed" }, 405, baseCorsHeaders);
   }
   if (requireAuth && !principal.authenticated) {
-    return jsonResp({ ok: false, error: "Unauthorized — Login required." }, 401, baseCorsHeaders);
+    return jsonResp({ ok: false, error: "Unauthorized \u2014 Login required." }, 401, baseCorsHeaders);
   }
-
   const rawBodyText = await request.text();
   if (!rawBodyText || !rawBodyText.trim()) return jsonResp({ ok: false, error: "Request body cannot be empty." }, 400, baseCorsHeaders);
   if (rawBodyText.length > STAGE3_LIMITS.maxPayloadBytes) {
     return jsonResp({ ok: false, error: "Request payload exceeds 12 MB Edge limit." }, 413, baseCorsHeaders);
   }
-
   let body;
   try {
     body = JSON.parse(rawBodyText);
   } catch (e) {
     return jsonResp({ ok: false, error: "Invalid JSON body." }, 400, baseCorsHeaders);
   }
-
-  // 4. Admin Config Update
   if (url.pathname === "/api/pdf-extract/admin/config") {
     __ugStage3State.config = __ugSanitizeAdminConfig(body, __ugStage3State.config);
     await __ugPersistStage3ToKv(env);
     return jsonResp({ ok: true, config: __ugStage3State.config, limits: STAGE3_LIMITS }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
   }
-
-  // 5. Bulk Slot Controls
   if (url.pathname === "/api/pdf-extract/admin/slots/bulk") {
     const action = String(body.action || "").toLowerCase();
-    if (action === "enable_all") __ugStage3State.slots.forEach((s) => { if (s.configured) s.enabled = true; });
-    else if (action === "disable_all") __ugStage3State.slots.forEach((s) => { s.enabled = false; });
+    if (action === "enable_all") __ugStage3State.slots.forEach((s) => {
+      if (s.configured) s.enabled = true;
+    });
+    else if (action === "disable_all") __ugStage3State.slots.forEach((s) => {
+      s.enabled = false;
+    });
     else if (action === "reset_cooldowns") {
       __ugStage3State.slots.forEach((s) => {
-        s.cooldownUntil = 0; s.quarantinedUntil = 0; s.consecutiveFailures = 0; s.lastError = "";
-        keyCooldownMap.delete(s.slotId - 1); keyDead403Map.delete(s.slotId - 1);
+        s.cooldownUntil = 0;
+        s.quarantinedUntil = 0;
+        s.consecutiveFailures = 0;
+        s.lastError = "";
+        keyCooldownMap.delete(s.slotId - 1);
+        keyDead403Map.delete(s.slotId - 1);
       });
     } else return jsonResp({ ok: false, error: "Invalid bulk action." }, 400, baseCorsHeaders);
     await __ugPersistStage3ToKv(env);
     return jsonResp({ ok: true, action, pool: __ugBuildSafePoolSnapshot() }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
   }
-
-  // 6. Test Slot (1..20)
   const testSlotMatch = url.pathname.match(/^\/api\/pdf-extract\/admin\/slots\/(\d+)\/test$/);
   if (testSlotMatch) {
     const slotId = __ugClampInt(testSlotMatch[1], 1, STAGE3_LIMITS.maxSlots, 0);
@@ -2312,7 +2565,12 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
     if (!slot || !apiKey) return jsonResp({ ok: false, slotId, error: `API Slot #${slotId} not configured.` }, 404, baseCorsHeaders);
     const testModel = slot.modelOverride || String(body.model || SUB_1S_FAST_MODELS[0]);
     const t0 = Date.now(), ctrl = new AbortController();
-    const tm = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 12000);
+    const tm = setTimeout(() => {
+      try {
+        ctrl.abort();
+      } catch (e) {
+      }
+    }, 12e3);
     try {
       const samplePayload = buildFastPayloadForModel({
         contents: [{ role: "user", parts: [{ text: 'Return ONLY JSON: {"ok":true}' }] }],
@@ -2322,15 +2580,20 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
       clearTimeout(tm);
       const dt = Date.now() - t0;
       if (gResp.ok) {
-        slot.cooldownUntil = 0; slot.quarantinedUntil = 0; slot.consecutiveFailures = 0;
-        slot.lastLatencyMs = dt; slot.lastModelUsed = testModel; slot.lastError = "";
-        keyCooldownMap.delete(slotId - 1); keyDead403Map.delete(slotId - 1);
+        slot.cooldownUntil = 0;
+        slot.quarantinedUntil = 0;
+        slot.consecutiveFailures = 0;
+        slot.lastLatencyMs = dt;
+        slot.lastModelUsed = testModel;
+        slot.lastError = "";
+        keyCooldownMap.delete(slotId - 1);
+        keyDead403Map.delete(slotId - 1);
         return jsonResp({ ok: true, slotId, status: 200, model: testModel, latencyMs: dt, maskedKey: slot.maskedKey }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
       }
       const errTxt = __ugRedactWorkerSecrets(await gResp.text().catch(() => ""));
       slot.lastError = `Test HTTP ${gResp.status}: ${errTxt.slice(0, 120)}`;
       if (gResp.status === 401 || gResp.status === 403) {
-        slot.quarantinedUntil = Date.now() + 6 * 3600 * 1000;
+        slot.quarantinedUntil = Date.now() + 6 * 3600 * 1e3;
         keyDead403Map.set(slotId - 1, slot.quarantinedUntil);
       }
       return jsonResp({ ok: false, slotId, status: gResp.status, model: testModel, latencyMs: dt, error: slot.lastError }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
@@ -2339,27 +2602,27 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
       return jsonResp({ ok: false, slotId, status: 504, error: __ugRedactWorkerSecrets(err && err.message || err) }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
     }
   }
-
-  // 7. Update Single Slot (1..20)
   const slotMatch = url.pathname.match(/^\/api\/pdf-extract\/admin\/slots\/(\d+)$/);
   if (slotMatch) {
     const slotId = __ugClampInt(slotMatch[1], 1, STAGE3_LIMITS.maxSlots, 0);
     const slot = __ugStage3State.slots[slotId - 1];
     if (!slot) return jsonResp({ ok: false, error: "Slot ID must be between 1 and 20." }, 400, baseCorsHeaders);
     if (body.action === "reset") {
-      slot.cooldownUntil = 0; slot.quarantinedUntil = 0; slot.consecutiveFailures = 0; slot.lastError = "";
-      keyCooldownMap.delete(slotId - 1); keyDead403Map.delete(slotId - 1);
+      slot.cooldownUntil = 0;
+      slot.quarantinedUntil = 0;
+      slot.consecutiveFailures = 0;
+      slot.lastError = "";
+      keyCooldownMap.delete(slotId - 1);
+      keyDead403Map.delete(slotId - 1);
     }
     if (typeof body.enabled === "boolean") slot.enabled = body.enabled;
     if (typeof body.label === "string" && body.label.trim()) slot.label = body.label.trim().slice(0, 48);
-    if (body.rpmLimit !== undefined) slot.rpmLimit = __ugClampInt(body.rpmLimit, STAGE3_LIMITS.minPerKeyRpm, STAGE3_LIMITS.maxPerKeyRpm, slot.rpmLimit);
-    if (body.maxConcurrency !== undefined) slot.maxConcurrency = __ugClampInt(body.maxConcurrency, STAGE3_LIMITS.minPerKeyConcurrency, STAGE3_LIMITS.maxPerKeyConcurrency, slot.maxConcurrency);
+    if (body.rpmLimit !== void 0) slot.rpmLimit = __ugClampInt(body.rpmLimit, STAGE3_LIMITS.minPerKeyRpm, STAGE3_LIMITS.maxPerKeyRpm, slot.rpmLimit);
+    if (body.maxConcurrency !== void 0) slot.maxConcurrency = __ugClampInt(body.maxConcurrency, STAGE3_LIMITS.minPerKeyConcurrency, STAGE3_LIMITS.maxPerKeyConcurrency, slot.maxConcurrency);
     if (typeof body.modelOverride === "string") slot.modelOverride = body.modelOverride.trim().slice(0, 48);
     await __ugPersistStage3ToKv(env);
     return jsonResp({ ok: true, slotId, pool: __ugBuildSafePoolSnapshot() }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
   }
-
-  // 8. Job Checkpoint (binds ownerUid so other users cannot hijack or read it)
   if (url.pathname === "/api/pdf-extract/jobs/checkpoint") {
     const jobId = String(body.jobId || "").replace(/[^a-zA-Z0-9_-]/g, "");
     if (!jobId) return jsonResp({ ok: false, error: "Valid jobId is required." }, 400, baseCorsHeaders);
@@ -2369,24 +2632,26 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
     }
     const record = {
       jobId,
-      ownerUid: existing ? existing.ownerUid : (principal.uid || ""),
+      ownerUid: existing ? existing.ownerUid : principal.uid || "",
       fileName: String(body.fileName || "document.pdf").slice(0, 140),
       section: String(body.section || "RRB ALP PYQ").slice(0, 80),
       status: String(body.status || "running").slice(0, 32),
       totalPages: __ugClampInt(body.totalPages, 0, STAGE3_LIMITS.maxPagesPerDoc, 0),
       pagesProcessed: __ugClampInt(body.pagesProcessed, 0, STAGE3_LIMITS.maxPagesPerDoc, 0),
-      questionsExtracted: __ugClampInt(body.questionsExtracted, 0, 10000, 0),
+      questionsExtracted: __ugClampInt(body.questionsExtracted, 0, 1e4, 0),
       failedPages: Array.isArray(body.failedPages) ? body.failedPages.slice(0, 200) : [],
       workerCount: __ugClampInt(body.workerCount, STAGE3_LIMITS.minWorkers, STAGE3_LIMITS.maxWorkers, __ugStage3State.config.workerCount),
       updatedAt: Date.now()
     };
     __ugStage3State.jobs.set(jobId, record);
     if (env && env.PDF_EXTRACTOR_KV) {
-      try { await env.PDF_EXTRACTOR_KV.put(`job:${jobId}:meta`, JSON.stringify(record), { expirationTtl: 86400 * 7 }); } catch (e) {}
+      try {
+        await env.PDF_EXTRACTOR_KV.put(`job:${jobId}:meta`, JSON.stringify(record), { expirationTtl: 86400 * 7 });
+      } catch (e) {
+      }
     }
     return jsonResp({ ok: true, job: record }, 200, baseCorsHeaders, { "Cache-Control": "no-store" });
   }
-
   if (body.adminConfig && typeof body.adminConfig === "object") {
     __ugStage3State.config = __ugSanitizeAdminConfig(body.adminConfig, __ugStage3State.config);
   }
@@ -2397,13 +2662,8 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
     return jsonResp({ ok: false, paused: true, error: "Processing is currently paused by Administrator." }, 423, baseCorsHeaders);
   }
   if (!keys.length) return jsonResp({ ok: false, error: "No Gemini API keys configured in Worker." }, 500, baseCorsHeaders);
-
   const pinHdr = request.headers.get("X-UG-Key-Index");
-  const preferredSlotId = body.preferredSlotId
-    ? __ugClampInt(body.preferredSlotId, 1, STAGE3_LIMITS.maxSlots, null)
-    : (pinHdr !== null && /^\d+$/.test(pinHdr.trim()) ? __ugClampInt(Number(pinHdr.trim()) + 1, 1, STAGE3_LIMITS.maxSlots, null) : null);
-
-  // 9. Stage 5 Quota-Aware PDF Page / Batch Extraction (Strictly Validated)
+  const preferredSlotId = body.preferredSlotId ? __ugClampInt(body.preferredSlotId, 1, STAGE3_LIMITS.maxSlots, null) : pinHdr !== null && /^\d+$/.test(pinHdr.trim()) ? __ugClampInt(Number(pinHdr.trim()) + 1, 1, STAGE3_LIMITS.maxSlots, null) : null;
   if (url.pathname === "/api/pdf-extract/page") {
     const pageNumber = Number(body.pageNumber || 1);
     if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > STAGE3_LIMITS.maxPagesPerDoc) {
@@ -2418,28 +2678,23 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
       return jsonResp({ ok: false, error: "Invalid extractionQuality (use fast, balanced, or high)." }, 400, baseCorsHeaders);
     }
     const hasContent = Boolean(
-      (body.pageTextWithMarkers && String(body.pageTextWithMarkers).trim()) ||
-      body.pdfChunkBase64 ||
-      body.pageImageBase64 ||
-      (Array.isArray(body.pageImages) && body.pageImages.length > 0)
+      body.pageTextWithMarkers && String(body.pageTextWithMarkers).trim() || body.pdfChunkBase64 || body.pageImageBase64 || Array.isArray(body.pageImages) && body.pageImages.length > 0
     );
     if (!hasContent) {
       return jsonResp({ ok: false, error: "Request must include pageTextWithMarkers, pdfChunkBase64, or pageImage(s)." }, 400, baseCorsHeaders);
     }
-
     try {
       const pageNumbers = Array.isArray(body.pageNumbers) ? body.pageNumbers.slice(0, STAGE3_LIMITS.maxBatchSize) : [pageNumber];
       const section = String(body.section || "RRB ALP PYQ").trim().slice(0, 80);
-
       const parts = [
         {
           text: [
             `Extract all exam questions from Page(s) ${pageNumbers.join(", ")} (Section: ${section}, LanguageMode: ${languageMode}, Quality: ${extractionQuality}).`,
-            body.pageTextWithMarkers ? `PDF.js markers & text:\n${String(body.pageTextWithMarkers).slice(0, 60000)}` : ""
+            body.pageTextWithMarkers ? `PDF.js markers & text:
+${String(body.pageTextWithMarkers).slice(0, 6e4)}` : ""
           ].filter(Boolean).join("\n\n")
         }
       ];
-
       if (body.pdfChunkBase64) {
         parts.push({ inline_data: { mime_type: "application/pdf", data: String(body.pdfChunkBase64) } });
       } else if (Array.isArray(body.pageImages) && body.pageImages.length) {
@@ -2451,7 +2706,6 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
         const clean = String(body.pageImageBase64).replace(/^data:image\/[a-zA-Z0-9+.\-]+;base64,/, "");
         parts.push({ inline_data: { mime_type: body.pageImageMime || "image/jpeg", data: clean } });
       }
-
       const geminiPayload = {
         system_instruction: { parts: [{ text: __UG_PDF_SYSTEM_PROMPT }] },
         contents: [{ role: "user", parts }],
@@ -2461,7 +2715,6 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
           maxOutputTokens: extractionQuality === "fast" ? 4096 : 8192
         }
       };
-
       const res = await __ugCallGeminiStage3Pool(keys, geminiPayload, {
         preferredSlotId,
         requestedModel: String(body.model || "").trim(),
@@ -2469,7 +2722,6 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
         timeoutMs: body.requestTimeoutMs,
         extractionQuality
       });
-
       if (!res.ok) {
         return jsonResp({
           ok: false,
@@ -2480,21 +2732,18 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
           pool: __ugBuildSafePoolSnapshot()
         }, res.status || 503, baseCorsHeaders, res.retryAfterSec ? { "Retry-After": String(res.retryAfterSec) } : {});
       }
-
       const parsed = __ugExtractJsonFromGeminiBody(res.bodyText);
       const rawQs = Array.isArray(parsed && parsed.questions) ? parsed.questions : [];
       const croppedImages = Array.isArray(body.croppedImages) ? body.croppedImages : [];
       let cropIdx = 0;
-
-      const questions = rawQs.map((rq, idx) =>
-        __ugNormQuestion(rq, {
-          section: (parsed && parsed.pageSection) || section,
+      const questions = rawQs.map(
+        (rq, idx) => __ugNormQuestion(rq, {
+          section: parsed && parsed.pageSection || section,
           pageNumber: rq.pageNumber || pageNumber,
           idx,
           croppedImages: rq.hasVisualAsset && cropIdx < croppedImages.length ? [croppedImages[cropIdx++]] : []
         })
       );
-
       return jsonResp({
         ok: true,
         pageNumber,
@@ -2517,8 +2766,6 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
       return jsonResp({ ok: false, error: __ugRedactWorkerSecrets(err && err.message ? err.message : err) }, 500, baseCorsHeaders);
     }
   }
-
-  // 10. Parallel 20-Key Turbo Master Solver (Bilingual HI + EN Options & Detailed + Short Trick) + Review Auto-Complete
   if (url.pathname === "/api/pdf-extract/translate-solve" || url.pathname === "/api/pdf-extract/master-solve") {
     const qs = Array.isArray(body.questions) ? body.questions : [];
     if (!qs.length || qs.length > 25) {
@@ -2531,37 +2778,28 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
     const taskMode = String(body.taskMode || "master_solve").toLowerCase();
     const verifyReview = body.verifyReview !== false;
     const includeShortTrick = body.includeShortTrick !== false;
-
     try {
       const compactInput = qs.slice(0, 10).map((q) => ({
         id: q.id,
         questionHi: q.questionHi || "",
         questionEn: q.questionEn || "",
         options: Array.isArray(q.options) ? q.options : ["", "", "", ""],
-        optionsHi: Array.isArray(q.optionsHi) ? q.optionsHi : undefined,
-        optionsEn: Array.isArray(q.optionsEn) ? q.optionsEn : undefined,
+        optionsHi: Array.isArray(q.optionsHi) ? q.optionsHi : void 0,
+        optionsEn: Array.isArray(q.optionsEn) ? q.optionsEn : void 0,
         answer: q.answer || "",
         reviewRequired: Boolean(q.reviewRequired || !q.answer),
         hasVisualAsset: Boolean(q.hasVisualAsset || q.image),
         solution: q.solution || ""
       }));
-
       const masterRules = [
         `You are India's Top RRB/SSC Exam Master Teacher & Bilingual Solver Engine (Mode: ${taskMode}, Language: ${targetMode}).`,
         "For EVERY question in INPUT, follow ALL rules strictly:",
-        "1. BILINGUAL QUESTIONS & OPTIONS (MANDATORY): Ensure `questionHi` is natural pure Hindi and `questionEn` is clean English. ALWAYS return BOTH `optionsHi` (4 items translated to natural Hindi, e.g. `[\"पूर्व\",\"उत्तर\",\"दक्षिण\",\"पश्चिम\"]`) AND `optionsEn` (4 items in clean English, e.g. `[\"East\",\"North\",\"South\",\"West\"]`). Keep pure numbers/currency identical in both (e.g. `₹2400`). Preserve HTML <table> markup verbatim. Use clean plain text for numbers/percents (NO $10\\%$ LaTeX wrappers).",
-        verifyReview
-          ? "2. ANSWER VERIFICATION (CRITICAL): If input `answer` is already A/B/C/D and `reviewRequired` is false, keep `verifiedAnswer` equal to input `answer`. If input `answer` is empty (\"\") or `reviewRequired` is true, SOLVE the question rigorously step-by-step and return `verifiedAnswer` as a SINGLE letter \"A\", \"B\", \"C\", or \"D\" matching the exact computed/factual option, `verificationConfidence` (0.90-0.99 when mathematically/factually certain; <=0.55 ONLY if genuinely unsolvable due to a missing figure/diagram), and `verificationReason`. Never randomly guess."
-          : "2. Preserve existing verified answer keys strictly.",
-        taskMode === "translate"
-          ? "3. Focus on crisp Hindi & English bilingual translation for `questionHi`, `questionEn`, `optionsHi`, `optionsEn`, `solutionHi`, and `solutionEn`."
-          : (includeShortTrick
-              ? "3. BILINGUAL MASTER APPROACH SOLUTIONS (MANDATORY — BOTH `solutionHi` AND `solutionEn`): Return BOTH:\n- `solutionHi` (in clear Hindi):\n📌 अवधारणा / सूत्र: <core formula/rule>\n📝 विस्तृत हल:\n<step-by-step calculation/logic>\n⚡ शॉर्ट ट्रिक (Master Approach): <5-10 sec shortcut/ratio/elimination trick>\n✅ सही उत्तर: विकल्प (<A/B/C/D>) — <exact option>\n- `solutionEn` (in clear English):\n📌 Concept / Formula: <core formula/rule>\n📝 Detailed Solution:\n<step-by-step calculation/logic>\n⚡ Short Trick (Master Approach): <5-10 sec shortcut/ratio/elimination trick>\n✅ Correct Answer: Option (<A/B/C/D>) — <exact option>"
-              : "3. Return step-by-step solutions in BOTH `solutionHi` (Hindi) and `solutionEn` (English)."),
-        "Return STRICT JSON ONLY: {\"items\":[{\"id\":\"\",\"questionHi\":\"\",\"questionEn\":\"\",\"optionsHi\":[\"\",\"\",\"\",\"\"],\"optionsEn\":[\"\",\"\",\"\",\"\"],\"verifiedAnswer\":\"\",\"verificationConfidence\":0.96,\"verificationReason\":\"\",\"solutionHi\":\"\",\"solutionEn\":\"\"}]}",
+        '1. BILINGUAL QUESTIONS & OPTIONS (MANDATORY): Ensure `questionHi` is natural pure Hindi and `questionEn` is clean English. ALWAYS return BOTH `optionsHi` (4 items translated to natural Hindi, e.g. `["\u092A\u0942\u0930\u094D\u0935","\u0909\u0924\u094D\u0924\u0930","\u0926\u0915\u094D\u0937\u093F\u0923","\u092A\u0936\u094D\u091A\u093F\u092E"]`) AND `optionsEn` (4 items in clean English, e.g. `["East","North","South","West"]`). Keep pure numbers/currency identical in both (e.g. `\u20B92400`). Preserve HTML <table> markup verbatim. Use clean plain text for numbers/percents (NO $10\\%$ LaTeX wrappers).',
+        verifyReview ? '2. ANSWER VERIFICATION (CRITICAL): If input `answer` is already A/B/C/D and `reviewRequired` is false, keep `verifiedAnswer` equal to input `answer`. If input `answer` is empty ("") or `reviewRequired` is true, SOLVE the question rigorously step-by-step and return `verifiedAnswer` as a SINGLE letter "A", "B", "C", or "D" matching the exact computed/factual option, `verificationConfidence` (0.90-0.99 when mathematically/factually certain; <=0.55 ONLY if genuinely unsolvable due to a missing figure/diagram), and `verificationReason`. Never randomly guess.' : "2. Preserve existing verified answer keys strictly.",
+        taskMode === "translate" ? "3. Focus on crisp Hindi & English bilingual translation for `questionHi`, `questionEn`, `optionsHi`, `optionsEn`, `solutionHi`, and `solutionEn`." : includeShortTrick ? "3. BILINGUAL MASTER APPROACH SOLUTIONS (MANDATORY \u2014 BOTH `solutionHi` AND `solutionEn`): Return BOTH:\n- `solutionHi` (in clear Hindi):\n\u{1F4CC} \u0905\u0935\u0927\u093E\u0930\u0923\u093E / \u0938\u0942\u0924\u094D\u0930: <core formula/rule>\n\u{1F4DD} \u0935\u093F\u0938\u094D\u0924\u0943\u0924 \u0939\u0932:\n<step-by-step calculation/logic>\n\u26A1 \u0936\u0949\u0930\u094D\u091F \u091F\u094D\u0930\u093F\u0915 (Master Approach): <5-10 sec shortcut/ratio/elimination trick>\n\u2705 \u0938\u0939\u0940 \u0909\u0924\u094D\u0924\u0930: \u0935\u093F\u0915\u0932\u094D\u092A (<A/B/C/D>) \u2014 <exact option>\n- `solutionEn` (in clear English):\n\u{1F4CC} Concept / Formula: <core formula/rule>\n\u{1F4DD} Detailed Solution:\n<step-by-step calculation/logic>\n\u26A1 Short Trick (Master Approach): <5-10 sec shortcut/ratio/elimination trick>\n\u2705 Correct Answer: Option (<A/B/C/D>) \u2014 <exact option>" : "3. Return step-by-step solutions in BOTH `solutionHi` (Hindi) and `solutionEn` (English).",
+        'Return STRICT JSON ONLY: {"items":[{"id":"","questionHi":"","questionEn":"","optionsHi":["","","",""],"optionsEn":["","","",""],"verifiedAnswer":"","verificationConfidence":0.96,"verificationReason":"","solutionHi":"","solutionEn":""}]}',
         "INPUT:\n" + JSON.stringify(compactInput)
       ].join("\n");
-
       const res = await __ugCallGeminiStage3Pool(keys, {
         contents: [{ role: "user", parts: [{ text: masterRules }] }],
         generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 8192 }
@@ -2572,52 +2810,37 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
         timeoutMs: body.requestTimeoutMs,
         extractionQuality: body.extractionQuality || (taskMode === "complete_review" ? "high" : "balanced")
       });
-
       if (!res.ok) {
         return jsonResp({ ok: false, error: res.error || "Master solve failed", status: res.status }, res.status || 503, baseCorsHeaders);
       }
-
       const parsed = __ugExtractJsonFromGeminiBody(res.bodyText);
       const map = new Map((Array.isArray(parsed && parsed.items) ? parsed.items : []).map((it) => [String(it.id), it]));
-
       const updated = qs.map((q) => {
         const tr = map.get(String(q.id));
         if (!tr) return q;
-
         const cleanHi = __ugFixHindi(__ugCleanReadableMath(__ugPipeTablesToHtml(tr.questionHi || q.questionHi || "")));
         const cleanEn = __ugCleanReadableMath(__ugPipeTablesToHtml(tr.questionEn || q.questionEn || ""));
         const baseOpts = Array.isArray(q.options) ? q.options : ["", "", "", ""];
-        const cleanOptsHi = Array.isArray(tr.optionsHi) && tr.optionsHi.length === 4
-          ? tr.optionsHi.map((o, i) => __ugFixHindi(__ugCleanReadableMath(o || (q.optionsHi && q.optionsHi[i]) || baseOpts[i] || "")))
-          : (Array.isArray(q.optionsHi) && q.optionsHi.length === 4 ? q.optionsHi : baseOpts.map((o) => __ugFixHindi(__ugCleanReadableMath(o))));
-        const cleanOptsEn = Array.isArray(tr.optionsEn) && tr.optionsEn.length === 4
-          ? tr.optionsEn.map((o, i) => __ugCleanReadableMath(o || (q.optionsEn && q.optionsEn[i]) || baseOpts[i] || ""))
-          : (Array.isArray(q.optionsEn) && q.optionsEn.length === 4 ? q.optionsEn : baseOpts.map((o) => __ugCleanReadableMath(o)));
+        const cleanOptsHi = Array.isArray(tr.optionsHi) && tr.optionsHi.length === 4 ? tr.optionsHi.map((o, i) => __ugFixHindi(__ugCleanReadableMath(o || q.optionsHi && q.optionsHi[i] || baseOpts[i] || ""))) : Array.isArray(q.optionsHi) && q.optionsHi.length === 4 ? q.optionsHi : baseOpts.map((o) => __ugFixHindi(__ugCleanReadableMath(o)));
+        const cleanOptsEn = Array.isArray(tr.optionsEn) && tr.optionsEn.length === 4 ? tr.optionsEn.map((o, i) => __ugCleanReadableMath(o || q.optionsEn && q.optionsEn[i] || baseOpts[i] || "")) : Array.isArray(q.optionsEn) && q.optionsEn.length === 4 ? q.optionsEn : baseOpts.map((o) => __ugCleanReadableMath(o));
         const mergedBilingualOpts = [0, 1, 2, 3].map((i) => __ugFormatBilingualOption(cleanOptsHi[i], cleanOptsEn[i], baseOpts[i]));
-
         const cleanSolHi = __ugFixHindi(__ugCleanReadableMath(tr.solutionHi || tr.solution || q.solutionHi || ""));
         const cleanSolEn = __ugCleanReadableMath(tr.solutionEn || q.solutionEn || "");
-        const mergedSol = (cleanSolHi && cleanSolEn)
-          ? `🇮🇳 [हिन्दी Master Solution]\n${cleanSolHi}\n\n🇬🇧 [English Master Solution]\n${cleanSolEn}`
-          : (cleanSolHi || cleanSolEn || __ugFixHindi(__ugCleanReadableMath(q.solution || "")));
+        const mergedSol = cleanSolHi && cleanSolEn ? `\u{1F1EE}\u{1F1F3} [\u0939\u093F\u0928\u094D\u0926\u0940 Master Solution]
+${cleanSolHi}
 
+\u{1F1EC}\u{1F1E7} [English Master Solution]
+${cleanSolEn}` : cleanSolHi || cleanSolEn || __ugFixHindi(__ugCleanReadableMath(q.solution || ""));
         let nextAnswer = __ugNormAnswer(q.answer);
         let nextReview = Boolean(q.reviewRequired);
         let nextConf = Number(q.confidence || 0.45);
         let nextEvidence = q.answerEvidence || { source: "unverified", detail: "" };
         let nextReasons = Array.isArray(q.reviewReasons) ? q.reviewReasons : [];
-
         if (verifyReview && (!nextAnswer || nextReview)) {
-          const solvedAns =
-            __ugNormAnswer(tr.verifiedAnswer) ||
-            __ugMatchSolutionAnswer(cleanSolHi, cleanOptsHi) ||
-            __ugMatchSolutionAnswer(cleanSolEn, cleanOptsEn);
-          const solvedConf = typeof tr.verificationConfidence === "number"
-            ? Math.max(0, Math.min(1, tr.verificationConfidence))
-            : (solvedAns ? 0.94 : 0.45);
+          const solvedAns = __ugNormAnswer(tr.verifiedAnswer) || __ugMatchSolutionAnswer(cleanSolHi, cleanOptsHi) || __ugMatchSolutionAnswer(cleanSolEn, cleanOptsEn);
+          const solvedConf = typeof tr.verificationConfidence === "number" ? Math.max(0, Math.min(1, tr.verificationConfidence)) : solvedAns ? 0.94 : 0.45;
           const hasAll4 = mergedBilingualOpts.length === 4 && mergedBilingualOpts.every((o) => String(o || "").trim());
-
-          if (solvedAns && solvedConf >= 0.80) {
+          if (solvedAns && solvedConf >= 0.8) {
             nextAnswer = solvedAns;
             nextConf = Number(Math.max(nextConf, solvedConf).toFixed(3));
             nextEvidence = {
@@ -2630,7 +2853,6 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
             }
           }
         }
-
         return Object.assign({}, q, {
           questionHi: cleanHi,
           questionEn: cleanEn,
@@ -2647,7 +2869,6 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
           solution: mergedSol
         });
       });
-
       return jsonResp(
         {
           ok: true,
@@ -2672,11 +2893,12 @@ async function handlePdfExtractorRoutes(request, env, baseCorsHeaders) {
       return jsonResp({ ok: false, error: __ugRedactWorkerSecrets(err && err.message ? err.message : err) }, 500, baseCorsHeaders);
     }
   }
-
   return jsonResp({ ok: false, error: "Route not found" }, 404, baseCorsHeaders);
 }
 __name(handlePdfExtractorRoutes, "handlePdfExtractorRoutes");
-// ==================== END STAGE 5 FINAL PDF EXTRACTOR WORKER MODULE ====================
+__name2(handlePdfExtractorRoutes, "handlePdfExtractorRoutes");
+
+// ==================== WORKER MAIN FETCH HANDLER ====================
 var worker_default = {
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request);
@@ -2686,7 +2908,6 @@ var worker_default = {
       if (pathname.startsWith("/__/auth/") || pathname.startsWith("/__/firebase/")) {
         return await handleFirebaseAuthReverseProxy(request, env, url);
       }
-      // ✅ STAGE 2 PDF EXTRACTOR ROUTE HOOK:
       if (pathname.startsWith("/api/pdf-extract/")) {
         return await handlePdfExtractorRoutes(request, env, corsHeaders);
       }
@@ -2726,7 +2947,7 @@ var worker_default = {
           const reqVer = String(url.searchParams.get("v") || "").replace(/[^0-9]/g, "");
           const bypass = url.searchParams.has("t") || url.searchParams.has("fresh") || !reqVer;
           const cache = typeof caches !== "undefined" ? caches.default : null;
-          const cacheKey = new Request("https://ug-edge-cache.internal/shield-v71/" + projectId + "/" + reqTier + "/v" + reqVer, { method: "GET" });
+          const cacheKey = new Request("https://ug-edge-cache.internal/shield-v72/" + projectId + "/" + reqTier + "/v" + reqVer, { method: "GET" });
           if (!bypass && cache) {
             try {
               const hit = await cache.match(cacheKey);
@@ -2778,17 +2999,20 @@ var worker_default = {
           return response;
         }
         if (pathname === "/health" || pathname === "/api/health") {
-          const [keyInfo2, sa, s2f, s2fTpl, sf2, sm9, rsd, brv, soFlag] = await Promise.all([
+          const [keyInfo2, sa, s2fA, s2fB, s2fTpl, sf2, sm9, gasUrl, rsd, brv, soFlag] = await Promise.all([
             collectAll20Keys(env, null, null),
             loadFirebaseServiceAccount(env),
             resolveEnvString(env && env.SMS_2FACTOR_API_KEY),
+            resolveEnvString(env && env.TWOFACTOR_API_KEY),
             resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE),
             resolveEnvString(env && env.FAST2SMS_API_KEY),
             resolveEnvString(env && env.MSG91_AUTH_KEY),
+            resolveEnvString(env && env.GMAIL_OTP_WEBHOOK_URL),
             resolveEnvString(env && env.RESEND_API_KEY),
             resolveEnvString(env && env.BREVO_API_KEY),
             resolveEnvString(env && env.SAME_ORIGIN_GOOGLE_AUTH)
           ]);
+          const s2f = s2fA || s2fB;
           const lb = {};
           modelSpeedMap.forEach((v, k) => {
             lb[k] = v + "ms";
@@ -2799,7 +3023,7 @@ var worker_default = {
             if (exp > now) quarantined403++;
           });
           const mobileProvider = s2f ? "2Factor.in" : sf2 ? "Fast2SMS" : sm9 ? "MSG91" : "NOT_CONFIGURED";
-          const emailProvider = rsd ? "Resend" : brv ? "Brevo" : "NOT_CONFIGURED";
+          const emailProvider = gasUrl ? "Gmail-Relay (Free)" : rsd ? "Resend" : brv ? "Brevo" : "NOT_CONFIGURED";
           return jsonResp(
             {
               ok: true,
@@ -2810,11 +3034,11 @@ var worker_default = {
               cors: "ENABLED",
               assetsBound: !!(env && env.ASSETS),
               firebaseServiceAccountReady: !!sa,
-              mobileOtpReady: !!(sa && mobileProvider !== "NOT_CONFIGURED"),
+              mobileOtpReady: mobileProvider !== "NOT_CONFIGURED",
               mobileOtpProvider: mobileProvider,
               mobileSmsDltTemplateConfigured: !!(s2fTpl && s2fTpl.trim()),
-              mobileDualEmailBackupReady: !!(sa && emailProvider !== "NOT_CONFIGURED"),
-              emailOtpReady: !!(sa && emailProvider !== "NOT_CONFIGURED"),
+              mobileDualEmailBackupReady: emailProvider !== "NOT_CONFIGURED",
+              emailOtpReady: emailProvider !== "NOT_CONFIGURED",
               emailOtpProvider: emailProvider,
               sameOriginGoogleAuthReady: String(soFlag || "").trim().toLowerCase() === "true",
               keys: keyInfo2.keys.length,
@@ -2825,10 +3049,11 @@ var worker_default = {
               sub1sFastModels: SUB_1S_FAST_MODELS,
               routes: [
                 "/__/auth/*",
-                "/auth/send-otp",
-                "/auth/verify-otp",
+                "/auth/send-otp (Dual: Mobile SMS + Free Email)",
+                "/auth/verify-otp (Dual: Mobile + Email)",
                 "/auth/send-email-otp",
                 "/auth/verify-email-otp",
+                "/api/pdf-extract/*",
                 "/diagnose-shield",
                 "/shield-bundle?tier=student",
                 "/shield-bundle?tier=full",
@@ -2929,8 +3154,11 @@ var worker_default = {
         const ki = await collectAll20Keys(env, null, null);
         return jsonResp({ ok: true, version: WORKER_VERSION, keys: ki.keys.length, sub1sFastModels: SUB_1S_FAST_MODELS }, 200, corsHeaders);
       }
+
       if (request.method !== "POST") return jsonResp({ error: "Method Not Allowed" }, 405, corsHeaders);
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+
+      // ==================== SMART DUAL-CHANNEL OTP ROUTING (MOBILE SMS + FREE EMAIL OTP) ====================
       if (pathname === "/auth/send-otp" || pathname === "/auth/verify-otp" || pathname === "/auth/send-email-otp" || pathname === "/auth/verify-email-otp") {
         const rawOtpTxt = await request.text();
         let otpBody = {};
@@ -2939,11 +3167,36 @@ var worker_default = {
         } catch (e) {
           return jsonResp({ ok: false, error: "Invalid JSON" }, 400, corsHeaders);
         }
-        if (pathname === "/auth/send-otp") return await handleAuthSendOtp(env, otpBody, clientIp, corsHeaders);
-        if (pathname === "/auth/verify-otp") return await handleAuthVerifyOtp(env, otpBody, corsHeaders);
-        if (pathname === "/auth/send-email-otp") return await handleAuthSendEmailOtp(env, otpBody, clientIp, corsHeaders);
-        return await handleAuthVerifyEmailOtp(env, otpBody, corsHeaders);
+        if (pathname === "/auth/send-email-otp") {
+          return await handleAuthSendEmailOtp(env, otpBody, clientIp, corsHeaders);
+        }
+        if (pathname === "/auth/verify-email-otp") {
+          return await handleAuthVerifyEmailOtp(env, otpBody, corsHeaders);
+        }
+        if (pathname === "/auth/send-otp") {
+          const ch = String(otpBody.channel || otpBody.mode || "").toLowerCase();
+          const hasEmail = String(otpBody.email || otpBody.target || "").trim().includes("@");
+          if (ch === "email" || (hasEmail && ch !== "mobile")) {
+            return await handleAuthSendEmailOtp(env, otpBody, clientIp, corsHeaders);
+          }
+          return await handleAuthSendOtp(env, otpBody, clientIp, corsHeaders);
+        }
+        if (pathname === "/auth/verify-otp") {
+          const ch = String(otpBody.channel || otpBody.mode || "").toLowerCase();
+          const hasEmail = String(otpBody.email || otpBody.target || "").trim().includes("@");
+          let tkKind = "";
+          try {
+            const tk = String(otpBody.challengeToken || "");
+            if (tk.includes(".")) tkKind = (decodeJwtJson(tk.split(".")[0]) || {}).k || "";
+          } catch (e) {
+          }
+          if (tkKind === "em" || ch === "email" || (hasEmail && ch !== "mobile")) {
+            return await handleAuthVerifyEmailOtp(env, otpBody, corsHeaders);
+          }
+          return await handleAuthVerifyOtp(env, otpBody, corsHeaders);
+        }
       }
+
       const maxRpm = Math.max(80, Number(env && env.RATE_LIMIT_PER_MIN || 800));
       const rl = checkEdgeRateLimit(clientIp, maxRpm);
       if (!rl.allowed) return jsonResp({ error: "Too Many Requests" }, 429, corsHeaders, { "Retry-After": String(rl.retryAfterSec) });
@@ -3021,4 +3274,3 @@ var worker_default = {
 export {
   worker_default as default
 };
-//# sourceMappingURL=worker.js.map
