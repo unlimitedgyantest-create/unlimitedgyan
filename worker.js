@@ -4,7 +4,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 // worker.js — Complete Production Edition (v7.2)
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var WORKER_VERSION = "7.2-dual-otp-sms-email-20key-stage5";
+var WORKER_VERSION = "7.2.1-dual-otp-sms-email-20key-stage5";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -521,13 +521,24 @@ async function sendIndianSmsOtp(env, phone10, otp) {
   if (twoFactorKey && twoFactorKey.trim()) {
     const tpl = await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE);
     const hasTemplate = !!(tpl && tpl.trim());
-    const url = hasTemplate
-      ? "https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp + "/" + encodeURIComponent(tpl.trim())
-      : "https://2factor.in/API/V1/" + encodeURIComponent(twoFactorKey.trim()) + "/SMS/+91" + phone10 + "/" + otp + "/AUTOGEN";
-    const r = await fetch(url, { method: "GET" });
-    const j = await r.json().catch(() => ({}));
+    const cleanKey = encodeURIComponent(twoFactorKey.trim());
+    // 2Factor Manual Custom OTP syntax: /SMS/+91{phone}/{otp}/{template_name} (default template is OTP1, NOT AUTOGEN)
+    const primaryUrl = hasTemplate
+      ? "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/" + encodeURIComponent(tpl.trim())
+      : "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/OTP1";
+    let r = await fetch(primaryUrl, { method: "GET" });
+    let j = await r.json().catch(() => ({}));
     if (r.ok && String(j.Status || "").toLowerCase() === "success") {
       return { ok: true, provider: "2Factor.in", viaVoiceFallback: !hasTemplate };
+    }
+    // Automatic fallback to 2Factor default route (without custom template name) if OTP1 is not enabled on account
+    if (!hasTemplate) {
+      const fallbackUrl = "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp;
+      r = await fetch(fallbackUrl, { method: "GET" });
+      j = await r.json().catch(() => ({}));
+      if (r.ok && String(j.Status || "").toLowerCase() === "success") {
+        return { ok: true, provider: "2Factor.in", viaVoiceFallback: true };
+      }
     }
     return { ok: false, viaVoiceFallback: !hasTemplate, error: "2Factor \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.Details || "HTTP " + r.status) };
   }
