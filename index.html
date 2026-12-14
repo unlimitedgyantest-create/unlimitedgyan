@@ -2,16 +2,29 @@
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
+<meta id="ug-viewport-meta" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://unlimitedgyan.in/">
 <link id="ug-inline-favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f172a' stroke='%23fbbf24' stroke-width='4'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial' font-weight='900' font-size='26' fill='%2338bdf8'%3EUG%3C/text%3E%3C/svg%3E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f172a">
+<title>Unlimited Gyan Test</title>
+<meta name="description" content="Unlimited Gyan Test — RRB ALP, Technician, Group D, JE PYQ Bilingual Mock Tests &amp; RDSO ALP Psycho (CBAT) Online Practice Portal.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap"></noscript>
 <style id="ug-display-mode-style">
-html[data-ug-mode="mobile"], html[data-ug-mode="mobile"] body {
-overflow-x: hidden;
--webkit-text-size-adjust: 100%;
-}
-html[data-ug-mode="desktop"], html[data-ug-mode="desktop"] body {
-overflow-x: auto;
-}
+html[data-ug-mode="mobile"], html[data-ug-mode="mobile"] body { overflow-x: clip; width: 100%; max-width: 100%; -webkit-text-size-adjust: 100%; }
+html[data-ug-mode="desktop"], html[data-ug-mode="desktop"] body { overflow-x: auto; }
+html.ug-preauth-hide, html.ug-preauth-hide body { background: #020617 !important; overflow: hidden !important; }
+html.ug-preauth-hide #root { opacity: 0 !important; visibility: hidden !important; }
+@keyframes ugZeroFlashSpin { to { transform: rotate(360deg); } }
 </style>
+<style id="ug-boot-loader-style">body{margin:0;font-family:'Noto Sans Devanagari','Inter',Arial,sans-serif;background:#020617;}@keyframes ugSpin{to{transform:rotate(360deg)}}</style>
 <script id="ug-display-mode-engine">
 (function () {
 "use strict";
@@ -40,15 +53,11 @@ document.body.setAttribute("data-ug-mode", active);
 document.body.classList.toggle("ug-mode-mobile", active === "mobile");
 document.body.classList.toggle("ug-mode-desktop", active === "desktop");
 }
-var vp = document.querySelector('meta[name="viewport"]');
-if (vp) {
-if (urlForce === "desktop") {
+var vp = document.getElementById("ug-viewport-meta") || document.querySelector('meta[name="viewport"]');
+if (vp && urlForce === "desktop") {
 var sw = (window.screen && window.screen.width) ? Math.min(window.screen.width, window.screen.height || window.screen.width) : 1280;
 var sc = sw < 1280 ? Math.max(0.25, +(sw / 1280).toFixed(3)) : 1;
 vp.setAttribute("content", "width=1280, initial-scale=" + sc + ", minimum-scale=0.25, maximum-scale=5.0, user-scalable=yes");
-} else {
-vp.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover");
-}
 }
 if (typeof window.__UG_SYNC_DEVICE_CHANGES__ === "function") {
 window.__UG_SYNC_DEVICE_CHANGES__(active);
@@ -58,15 +67,22 @@ window.__UG_SYNC_DEVICE_CHANGES__(active);
 window.__UG_APPLY_DISPLAY_MODE__ = applySmartAutoMode;
 applySmartAutoMode();
 document.addEventListener("DOMContentLoaded", applySmartAutoMode);
-var _ugResW = window.innerWidth, _ugResT = null; window.addEventListener("resize", function () { if (window.innerWidth === _ugResW) return; _ugResW = window.innerWidth; clearTimeout(_ugResT); _ugResT = setTimeout(applySmartAutoMode, 150); }, { passive: true });
+var _ugResW = window.innerWidth, _ugResT = null;
+window.addEventListener("resize", function () { if (window.innerWidth === _ugResW) return; _ugResW = window.innerWidth; clearTimeout(_ugResT); _ugResT = setTimeout(applySmartAutoMode, 150); }, { passive: true });
 window.addEventListener("orientationchange", applySmartAutoMode);
 })();
 </script>
-<style id="ug-zero-flash-inline-css">
-html.ug-preauth-hide, html.ug-preauth-hide body { background: #020617 !important; overflow: hidden !important; }
-html.ug-preauth-hide #root { opacity: 0 !important; visibility: hidden !important; }
-@keyframes ugZeroFlashSpin { to { transform: rotate(360deg); } }
-</style>
+<script id="ug-lazy-mathjax">(function(){var p=null;function load(){if(p)return p;p=new Promise(function(r){window.MathJax={tex:{inlineMath:[["\\(","\\)"],["$","$"]],displayMath:[["\\[","\\]"],["$$","$$"]],processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},startup:{typeset:false,pageReady:function(){r(window.MathJax);}}};var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js";s.async=true;s.onerror=function(){r(null);};document.head.appendChild(s);});return p;}window.MathJax={typesetClear:function(){},typesetPromise:function(els){var l=Array.isArray(els)?els:[document.body];if(!l.some(function(e){return e&&/(\$|\\\(|\\\[)/.test(e.textContent||"");}))return Promise.resolve();return load().then(function(m){return m&&m.typesetPromise?m.typesetPromise(els):undefined;});}};})();</script>
+<script id="ug-lazy-razorpay">window.__UG_LOAD_RAZORPAY__=function(){if(window.Razorpay)return Promise.resolve(window.Razorpay);if(window.__ugRzpP)return window.__ugRzpP;window.__ugRzpP=new Promise(function(res,rej){var s=document.createElement("script");s.src="https://checkout.razorpay.com/v1/checkout.js";s.async=true;s.onload=function(){res(window.Razorpay);};s.onerror=function(){window.__ugRzpP=null;rej(new Error("Razorpay load failed"));};document.head.appendChild(s);});return window.__ugRzpP;};</script>
+</head>
+<body>
+<div id="root">
+<div id="ug-cloud-loader-ui" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(circle at 50% 38%,#0f1c36 0%,#020617 72%);color:#fff;padding:24px;text-align:center;font-family:Inter,Arial,sans-serif;">
+<div style="font-size:28px;font-weight:900;letter-spacing:0.8px;line-height:1.15;text-shadow:0 0 18px rgba(56,189,248,0.55),0 0 32px rgba(251,191,36,0.28);"><span style="color:#ffffff;">Unlimited </span><span style="color:#38bdf8;">Gyan</span></div>
+<div style="position:relative;width:104px;height:104px;display:flex;align-items:center;justify-content:center;"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,0.38) 0%,rgba(251,191,36,0.18) 52%,transparent 74%);filter:blur(8px);pointer-events:none;"></div><div style="position:absolute;inset:0;border-radius:50%;border:2.8px solid rgba(56,189,248,0.18);border-top-color:#38bdf8;border-right-color:#fbbf24;animation:ugSpin 1.1s linear infinite;box-shadow:0 0 28px rgba(56,189,248,0.45);"></div><img id="ug-boot-brand-img" alt="Unlimited Gyan" style="display:none;width:76px;height:76px;border-radius:50%;object-fit:cover;position:relative;z-index:2;border:2px solid rgba(251,191,36,0.85);box-shadow:0 0 24px rgba(56,189,248,0.65);" /><div id="ug-boot-brand-fb" style="position:relative;z-index:2;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1e3a8a 0%,#0b1324 78%);border:2.2px solid #fbbf24;box-shadow:0 0 22px rgba(56,189,248,0.55);display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fde68a;font-weight:900;font-size:19px;letter-spacing:1px;"><span>UG</span><span style="font-size:7px;color:#7dd3fc;letter-spacing:0.6px;margin-top:1px;">UNLIMITED GYAN</span></div></div>
+<script>(function(){try{var u=localStorage.getItem("ug_brand_logo_src_v1");if(u&&!/^blob:/i.test(u)){var im=document.getElementById("ug-boot-brand-img"),fb=document.getElementById("ug-boot-brand-fb");if(im){im.onerror=function(){im.style.display="none";if(fb)fb.style.display="flex";};im.src=u;im.style.display="block";}if(fb)fb.style.display="none";}}catch(e){}})();</script>
+</div>
+</div>
 <script id="ug-zero-flash-inline-boot">
 (function () {
 "use strict";
@@ -83,8 +99,9 @@ var sRaw = localStorage.getItem("ug_device_autologin_v1_" + PROJECT_TAG) || "";
 var fbRaw = localStorage.getItem("firebase:authUser:" + (MAIN_CFG.apiKey || "") + ":[DEFAULT]") || "";
 isRem = (sRaw.indexOf("loggedIn") !== -1 && sRaw.indexOf("true") !== -1) || (fbRaw.length > 20 && fbRaw !== "null");
 } catch (e) {}
+window.__UG_IS_REMEMBERED_BOOT__ = isRem;
 try { document.documentElement.classList.add("ug-preauth-hide"); } catch (e) {}
-if (!document.getElementById("ug-zero-flash-curtain")) {
+if (!document.getElementById("ug-zero-flash-curtain") && document.body) {
 var el = document.createElement("div");
 el.id = "ug-zero-flash-curtain";
 el.setAttribute("data-ug-new-loader", "v5");
@@ -95,67 +112,16 @@ var fbD0 = savedLogo0 ? "none" : "flex";
 var src0 = savedLogo0 ? (" src=\"" + savedLogo0.replace(/"/g, "&quot;") + "\"") : "";
 var err0 = "this.style.display=\"none\";var f=document.getElementById(\"ug-loader-brand-fb\");if(f)f.style.display=\"flex\";";
 el.innerHTML = "<div style=\"font-size:28px;font-weight:900;letter-spacing:0.8px;line-height:1.15;text-shadow:0 0 18px rgba(56,189,248,0.55),0 0 32px rgba(251,191,36,0.28);\"><span style=\"color:#ffffff;\">Unlimited </span><span style=\"color:#38bdf8;\">Gyan</span></div><div style=\"position:relative;width:104px;height:104px;display:flex;align-items:center;justify-content:center;\"><div style=\"position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,0.38) 0%,rgba(251,191,36,0.18) 52%,transparent 74%);filter:blur(8px);pointer-events:none;\"></div><div style=\"position:absolute;inset:0;border-radius:50%;border:2.8px solid rgba(56,189,248,0.18);border-top-color:#38bdf8;border-right-color:#fbbf24;animation:ugZeroFlashSpin 1.1s linear infinite;box-shadow:0 0 28px rgba(56,189,248,0.45);\"></div><img id=\"ug-loader-brand-img\"" + src0 + " alt=\"Unlimited Gyan\" onerror=\"" + err0 + "\" style=\"display:" + imgD0 + ";width:76px;height:76px;border-radius:50%;object-fit:cover;position:relative;z-index:2;border:2px solid rgba(251,191,36,0.85);box-shadow:0 0 24px rgba(56,189,248,0.65),0 0 42px rgba(251,191,36,0.32);background:#0b1324;\" /><div id=\"ug-loader-brand-fb\" style=\"display:" + fbD0 + ";position:relative;z-index:2;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1e3a8a 0%,#0b1324 78%);border:2.2px solid #fbbf24;box-shadow:0 0 22px rgba(56,189,248,0.55);align-items:center;justify-content:center;flex-direction:column;color:#fde68a;font-weight:900;font-size:19px;letter-spacing:1px;\"><span>UG</span><span style=\"font-size:7px;color:#7dd3fc;letter-spacing:0.6px;margin-top:1px;\">UNLIMITED GYAN</span></div></div>";
-(document.body || document.documentElement).appendChild(el);
+document.body.appendChild(el);
 }
 setTimeout(function () {
 if (window.__UG_CLOUD_SHIELD_EXECUTED__) return;
 try { document.documentElement.classList.remove("ug-preauth-hide"); } catch (e) {}
 var c = document.getElementById("ug-zero-flash-curtain");
 if (c && c.parentNode) c.parentNode.removeChild(c);
-}, isRem ? 3500 : 2500);
+}, isRem ? 3200 : 2200);
 })();
 </script>
-<meta id="ug-viewport-meta" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f172a">
-<title>Unlimited Gyan Test</title>
-<meta name="description" content="Unlimited Gyan Test — RRB ALP, Technician, Group D, JE PYQ Bilingual Mock Tests & RDSO ALP Psycho (CBAT) Online Practice Portal.">
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
-<script id="ug-lazy-mathjax">(function(){var p=null;function load(){if(p)return p;p=new Promise(function(r){window.MathJax={tex:{inlineMath:[["\\(","\\)"],["$","$"]],displayMath:[["\\[","\\]"],["$$","$$"]],processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},startup:{typeset:false,pageReady:function(){r(window.MathJax);}}};var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js";s.async=true;s.onerror=function(){r(null);};document.head.appendChild(s);});return p;}window.MathJax={typesetClear:function(){},typesetPromise:function(els){var l=Array.isArray(els)?els:[document.body];if(!l.some(function(e){return e&&/(\$|\\\(|\\\[)/.test(e.textContent||"");}))return Promise.resolve();return load().then(function(m){return m&&m.typesetPromise?m.typesetPromise(els):undefined;});}};})();</script>
-<script id="ug-lazy-razorpay">window.__UG_LOAD_RAZORPAY__=function(){if(window.Razorpay)return Promise.resolve(window.Razorpay);if(window.__ugRzpP)return window.__ugRzpP;window.__ugRzpP=new Promise(function(res,rej){var s=document.createElement("script");s.src="https://checkout.razorpay.com/v1/checkout.js";s.async=true;s.onload=function(){res(window.Razorpay);};s.onerror=function(){window.__ugRzpP=null;rej(new Error("Razorpay load failed"));};document.head.appendChild(s);});return window.__ugRzpP;};</script>
-<script>(function(){var w=console.warn;console.warn=function(){if(typeof arguments[0]==="string"&&arguments[0].indexOf("cdn.tailwindcss.com")!==-1)return;return w.apply(console,arguments);};})();</script>
-<script async src="https://cdn.tailwindcss.com"></script>
-<script>
-(function () {
-"use strict";
-function loadChainWithTimeout(urls, checkFn, onDone) {
-if (checkFn()) { onDone(true); return; }
-var idx = 0;
-function next() {
-if (checkFn()) { onDone(true); return; }
-if (idx >= urls.length) { onDone(false); return; }
-var s = document.createElement("script"); s.crossOrigin = "anonymous"; s.src = urls[idx++];
-var settled = false;
-var t = setTimeout(function () { if (!settled) { settled = true; try { s.remove(); } catch (e) {} next(); } }, 4000);
-s.onload = function () { if (!settled) { settled = true; clearTimeout(t); if (checkFn()) onDone(true); else next(); } };
-s.onerror = function () { if (!settled) { settled = true; clearTimeout(t); try { s.remove(); } catch (e) {} next(); } };
-document.head.appendChild(s);
-}
-next();
-}
-window.__UG_REACT_READY__ = new Promise(function (resolve) {
-loadChainWithTimeout(["https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js","https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js","https://unpkg.com/react@18/umd/react.production.min.js"], function () { return !!window.React; }, function () {
-loadChainWithTimeout(["https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js","https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js","https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"], function () { return !!window.ReactDOM; }, function () { resolve(!!(window.React && window.ReactDOM)); });
-});
-});
-})();
-</script>
-<style id="ug-boot-loader-style">body{margin:0;font-family:'Noto Sans Devanagari','Inter',Arial,sans-serif;}@keyframes ugSpin{to{transform:rotate(360deg)}}</style>
-</head>
-<body>
-<div id="root">
-<div id="ug-cloud-loader-ui" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(circle at 50% 38%,#0f1c36 0%,#020617 72%);color:#fff;padding:24px;text-align:center;font-family:Inter,Arial,sans-serif;">
-<div style="font-size:28px;font-weight:900;letter-spacing:0.8px;line-height:1.15;text-shadow:0 0 18px rgba(56,189,248,0.55),0 0 32px rgba(251,191,36,0.28);"><span style="color:#ffffff;">Unlimited </span><span style="color:#38bdf8;">Gyan</span></div>
-<div style="position:relative;width:104px;height:104px;display:flex;align-items:center;justify-content:center;"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,0.38) 0%,rgba(251,191,36,0.18) 52%,transparent 74%);filter:blur(8px);pointer-events:none;"></div><div style="position:absolute;inset:0;border-radius:50%;border:2.8px solid rgba(56,189,248,0.18);border-top-color:#38bdf8;border-right-color:#fbbf24;animation:ugSpin 1.1s linear infinite;box-shadow:0 0 28px rgba(56,189,248,0.45);"></div><img id="ug-boot-brand-img" alt="Unlimited Gyan" style="display:none;width:76px;height:76px;border-radius:50%;object-fit:cover;position:relative;z-index:2;border:2px solid rgba(251,191,36,0.85);box-shadow:0 0 24px rgba(56,189,248,0.65);" /><div id="ug-boot-brand-fb" style="position:relative;z-index:2;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1e3a8a 0%,#0b1324 78%);border:2.2px solid #fbbf24;box-shadow:0 0 22px rgba(56,189,248,0.55);display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fde68a;font-weight:900;font-size:19px;letter-spacing:1px;"><span>UG</span><span style="font-size:7px;color:#7dd3fc;letter-spacing:0.6px;margin-top:1px;">UNLIMITED GYAN</span></div></div>
-<script>(function(){try{var u=localStorage.getItem("ug_brand_logo_src_v1");if(u&&!/^blob:/i.test(u)){var im=document.getElementById("ug-boot-brand-img"),fb=document.getElementById("ug-boot-brand-fb");if(im){im.onerror=function(){im.style.display="none";if(fb)fb.style.display="flex";};im.src=u;im.style.display="block";}if(fb)fb.style.display="none";}}catch(e){}})();</script>
-</div>
-</div>
 <script>
 (function () {
 "use strict";
@@ -165,18 +131,19 @@ var BUNDLE_COL = "cloud_code_bundle";
 var CACHE_DB_NAME = "UGT_AutoSync_DB_" + firebaseConfig.projectId;
 var CACHE_STORE = "bundles";
 var CACHE_SCHEMA = 8;
-var BUILD_SYNC_ID = "sync_1797153435543_b4_r101";
+var BUILD_SYNC_ID = "sync_1797283931374_b4_r101";
 var EXPECTED_BASE_VERSION = 4;
 var USE_CLOUD_SHIELD = true;
-var EXPECTED_SHIELD_VERSION = 684;
+var EXPECTED_SHIELD_VERSION = 762;
 var params = new URLSearchParams(window.location.search);
 var targetPageId = (window.__UG_PREVIEW_PAGE_ID__ || params.get("page") || "").replace(/[^a-zA-Z0-9_]/g, "");
 var forceFresh = params.has("fresh") || params.has("nocache");
-var CF_FS_BASE = "https://unlimitedgyan.unlimitedgyantest.workers.dev/fs/";
+var EDGE_ORIGIN = (window.location && window.location.protocol === "https:" && /(?:unlimitedgyan\.in|workers\.dev)$/i.test(window.location.hostname || "")) ? window.location.origin : "https://unlimitedgyan.in";
+var CF_FS_BASE = EDGE_ORIGIN + "/fs/";
 var DIRECT_FS_BASE = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(firebaseConfig.projectId) + "/databases/(default)/documents/artifacts/" + encodeURIComponent(APP_ID) + "/public/data/" + encodeURIComponent(BUNDLE_COL) + "/";
-var FS_BASE = forceFresh ? DIRECT_FS_BASE : CF_FS_BASE;
 var skipPatches = (params.has("safe") || params.has("nopatch") || params.has("oldbase"));
 var useBackup = params.has("backup");
+var isRememberedBoot = Boolean(window.__UG_IS_REMEMBERED_BOOT__);
 window.__UG_UPDATE_ERRORS__ = [];
 window.__UG_LOADED_UPDATES__ = [];
 var EMBEDDED_LINKED_ITEMS = [];
@@ -188,14 +155,86 @@ var capturedBaseErr = "";
 var isMountingBase = false;
 window.__UG_BASE_MOUNTED__ = false;
 var queuedReadyCallbacks = [];
+var coreLibsPromise = null;
+var baseBootPromise = null;
+
 function setStatus(t) { var e = document.getElementById("ug-boot-status"); if (e && t) e.textContent = t; }
 function esc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function navWith(pObj) { try { var u = new URL(window.location.href); Object.keys(pObj).forEach(function (k) { u.searchParams.set(k, String(pObj[k])); }); window.location.href = u.toString(); } catch (e) { window.location.reload(); } }
+function runWhenIdle(fn, timeoutMs) {
+if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(fn, { timeout: timeoutMs || 2500 });
+else setTimeout(fn, 180);
+}
+
+/* ==================== PARALLEL REACT + REACT-DOM + LAZY TAILWIND/FA LOADER ==================== */
+function loadScriptFast(url, timeoutMs) {
+return new Promise(function (resolve, reject) {
+var s = document.createElement("script");
+s.crossOrigin = "anonymous";
+s.async = false;
+s.src = url;
+var done = false;
+var tm = setTimeout(function () { if (!done) { done = true; try { s.remove(); } catch (e) {} reject(new Error("timeout")); } }, timeoutMs || 5000);
+s.onload = function () { if (!done) { done = true; clearTimeout(tm); resolve(); } };
+s.onerror = function () { if (!done) { done = true; clearTimeout(tm); try { s.remove(); } catch (e) {} reject(new Error("error")); } };
+(document.head || document.documentElement).appendChild(s);
+});
+}
+function loadChainFallback(urls, checkFn) {
+if (checkFn()) return Promise.resolve(true);
+var i = 0;
+function step() {
+if (checkFn()) return Promise.resolve(true);
+if (i >= urls.length) return Promise.resolve(false);
+return loadScriptFast(urls[i++], 4500).then(function () { return checkFn() ? true : step(); }).catch(step);
+}
+return step();
+}
+function ensureCoreAppLibraries() {
+if (coreLibsPromise) return coreLibsPromise;
+coreLibsPromise = (async function () {
+if (!document.querySelector('link[href*="font-awesome"]')) {
+var fa = document.createElement("link");
+fa.rel = "stylesheet";
+fa.href = "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css";
+(document.head || document.documentElement).appendChild(fa);
+}
+if (!window.tailwind && !document.querySelector('script[src*="cdn.tailwindcss.com"]')) {
+var tw = document.createElement("script");
+tw.src = "https://cdn.tailwindcss.com";
+tw.async = true;
+(document.head || document.documentElement).appendChild(tw);
+}
+if (window.React && window.ReactDOM) return true;
+// Parallel download (async=false preserves React -> ReactDOM execution order without waterfall!)
+try {
+await Promise.all([
+loadScriptFast("https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js", 5000),
+loadScriptFast("https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js", 5500)
+]);
+if (window.React && window.ReactDOM) return true;
+} catch (e) {}
+var okR = await loadChainFallback([
+"https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js",
+"https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js",
+"https://unpkg.com/react@18/umd/react.production.min.js"
+], function () { return !!window.React; });
+if (!okR) return false;
+return await loadChainFallback([
+"https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js",
+"https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js",
+"https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"
+], function () { return !!window.ReactDOM; });
+})();
+window.__UG_REACT_READY__ = coreLibsPromise;
+return coreLibsPromise;
+}
+
 function bindSafeGlobalFallback(varName, forceFn) {
 if (!varName || !/^[a-zA-Z_$][\w$]*$/.test(varName)) return;
 var blocked = { React: 1, ReactDOM: 1, firebase: 1, MathJax: 1, Razorpay: 1, tailwind: 1, document: 1, window: 1, console: 1, fetch: 1, loadFirebaseCoreModules: 1, loadPdfJs: 1, pdfjsLib: 1 };
 if (blocked[varName]) return;
-var isFnName = (forceFn === true)|| /^(?:hide|show|open|close|toggle|init|render|handle|update|load|save|reset|clear|check|set|get|on|start|stop|run)[A-Z_]/.test(varName);
+var isFnName = (forceFn === true) || /^(?:hide|show|open|close|toggle|init|render|handle|update|load|save|reset|clear|check|set|get|on|start|stop|run)[A-Z_]/.test(varName);
 if ((varName in window) && (!isFnName || typeof window[varName] === "function")) return;
 var isCounter = !isFnName && /^(?:[ijkmnxy]|idx|index|count|len|pos|step)$/i.test(varName);
 var fallbackVal = isFnName ? function () {} : (isCounter ? 0 : undefined);
@@ -239,6 +278,7 @@ if (fm && fm[1]) bindSafeGlobalFallback(fm[1], true);
 if (!capturedBaseErr && r) capturedBaseErr = r;
 });
 }
+
 function decodeFsVal(v) {
 if (!v || typeof v !== "object") return null;
 if ("stringValue" in v) return v.stringValue;
@@ -251,16 +291,17 @@ if ("mapValue" in v) { var f = (v.mapValue && v.mapValue.fields) ? v.mapValue.fi
 return null;
 }
 function decodeFsDoc(json) { if (!json || !json.fields) return null; var out = {}; Object.keys(json.fields).forEach(function (k) { out[k] = decodeFsVal(json.fields[k]); }); return out; }
+
 async function fsGetDoc(docId, timeoutMs) {
 var qs = "?key=" + encodeURIComponent(firebaseConfig.apiKey || "");
 var urls = forceFresh ? [DIRECT_FS_BASE + encodeURIComponent(docId) + qs] : [CF_FS_BASE + encodeURIComponent(docId) + qs, DIRECT_FS_BASE + encodeURIComponent(docId) + qs];
 var lastErr = null;
 for (var uIdx = 0; uIdx < urls.length; uIdx++) {
-var isEdge = (urls[uIdx].indexOf(".workers.dev/") !== -1);
+var isEdge = (urls[uIdx].indexOf("/fs/") !== -1);
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, isEdge ? Math.min(9000, timeoutMs || 12000) : (timeoutMs || 35000)) : null;
 try {
-var resp = await fetch(urls[uIdx], ctrl ? { signal: ctrl.signal, cache: "no-store" } : { cache: "no-store" });
+var resp = await fetch(urls[uIdx], ctrl ? { signal: ctrl.signal, cache: forceFresh ? "no-store" : "default" } : { cache: forceFresh ? "no-store" : "default" });
 if (resp.status === 404) return null;
 if (resp.ok) return decodeFsDoc(await resp.json());
 if (isEdge && uIdx < urls.length - 1) continue;
@@ -276,6 +317,7 @@ throw err;
 }
 throw lastErr || new Error("डेटा लोड नहीं हो सका।");
 }
+
 function openDB() {
 return new Promise(function (res) {
 if (!window.indexedDB) return res(null);
@@ -287,11 +329,13 @@ try { var r = indexedDB.open(CACHE_DB_NAME, 1); r.onupgradeneeded = function (e)
 async function idbGet(k) { var db = await openDB(); if (!db) return null; return new Promise(function (res) { var g = setTimeout(function () { res(null); }, 1200); try { var r = db.transaction(CACHE_STORE, "readonly").objectStore(CACHE_STORE).get(k); r.onsuccess = function () { clearTimeout(g); res(r.result || null); }; r.onerror = function () { clearTimeout(g); res(null); }; } catch (e) { clearTimeout(g); res(null); } }); }
 async function idbSet(k, v) { var db = await openDB(); if (!db) return; try { db.transaction(CACHE_STORE, "readwrite").objectStore(CACHE_STORE).put(v, k); } catch (e) {} }
 async function idbClear() { var db = await openDB(); if (!db) return; return new Promise(function (res) { var g = setTimeout(res, 1200); try { var r = db.transaction(CACHE_STORE, "readwrite").objectStore(CACHE_STORE).clear(); r.onsuccess = function () { clearTimeout(g); res(); }; r.onerror = function () { clearTimeout(g); res(); }; } catch (e) { clearTimeout(g); res(); } }); }
+
 async function fetchChunks(prefix, count) {
 var total = Number(count || 0); if (total <= 0) throw new Error("Cloud चंक संख्या अमान्य है।");
 var ps = []; for (var i = 0; i < total; i++) ps.push((async function (id) { try { var d = await fsGetDoc(id); if (d && typeof d.data === "string") return d.data; } catch (e) {} await new Promise(function (r) { setTimeout(r, 350); }); var d2 = await fsGetDoc(id); if (!d2 || typeof d2.data !== "string") throw new Error("Chunk " + id + " अधूरा मिला।"); return d2.data; })(prefix + i));
 return (await Promise.all(ps)).join("");
 }
+
 async function getCachedOrFreshBundle(cacheKey, liveVer, chunkPrefix, chunkCount, label) {
 var cached = forceFresh ? null : await idbGet(cacheKey);
 if (cached && cached.schema === CACHE_SCHEMA && cached.payloadStr && (!liveVer || Number(cached.version) === Number(liveVer))) {
@@ -307,6 +351,7 @@ var obj = JSON.parse(str);
 await idbSet(cacheKey, { schema: CACHE_SCHEMA, version: liveVer || 1, payloadStr: str, savedAt: Date.now() });
 return { version: liveVer || 1, payloadStr: str, payloadObj: obj };
 }
+
 function isSelfLoaderPayload(p) {
 if (!p || !Array.isArray(p.scripts)) return false;
 var joined = p.scripts.map(function (s) { return String((s && s.code) || ""); }).join("\n");
@@ -314,14 +359,14 @@ return joined.indexOf("UGT_AutoSync_DB_") !== -1 || joined.indexOf("bootFromFire
 }
 function isCoreCdnLoaded(src) {
 var s = String(src || ""); if (!s) return false;
-if (/cdn\.tailwindcss\.com/i.test(s) && window.tailwind) return true;
+if (/cdn\.tailwindcss\.com/i.test(s) && (window.tailwind || document.querySelector('script[src*="cdn.tailwindcss.com"]'))) return true;
 if (/(?:^|\/)react(?:\.production|\.development)?\.min\.js|\/react@\d/i.test(s) && !/react-dom/i.test(s) && window.React) return true;
 if (/(?:^|\/)react-dom(?:\.production|\.development)?\.min\.js|\/react-dom@\d/i.test(s) && window.ReactDOM) return true;
 if (/mathjax/i.test(s) && (window.MathJax || document.querySelector('script[src*="mathjax" i]'))) return true;
 if (/checkout\.razorpay\.com/i.test(s) && window.Razorpay) return true;
 return false;
 }
-function ensureHeadLinks(links) { (links || []).forEach(function (attrs) { if (!attrs || !attrs.href) return; if (document.querySelector('link[href="' + String(attrs.href).replace(/"/g, "") + '"]')) return; var lk = document.createElement("link"); Object.keys(attrs).forEach(function (k) { try { lk.setAttribute(k, attrs[k]); } catch (e) {} }); document.head.appendChild(lk); }); }
+function ensureHeadLinks(links) { (links || []).forEach(function (attrs) { if (!attrs || !attrs.href) return; if (String(attrs.rel || "").toLowerCase() === "preconnect") return; if (document.querySelector('link[href="' + String(attrs.href).replace(/"/g, "") + '"]')) return; var lk = document.createElement("link"); Object.keys(attrs).forEach(function (k) { try { lk.setAttribute(k, attrs[k]); } catch (e) {} }); document.head.appendChild(lk); }); }
 function loadSingleExternalScript(sc) {
 return new Promise(function (resolve) {
 if (!sc || !sc.src || isCoreCdnLoaded(sc.src)) return resolve();
@@ -351,7 +396,7 @@ var code = String(sc.code || ""); if (!code.trim()) return resolve();
 code = code.replace(/([(\[,=?:!&|]\s*\/[^\/\r\n'"]+?)\\\\\/\/([gimsuy]{1,6})\.(test|exec)\(/g, "$1\\//$2.$3(");
 code = code.replace(/experimentalAutoDetectLongPolling\s*:\s*true/g, "experimentalForceLongPolling: true, useFetchStreams: false");
 var t = String(sc.type || "").trim().toLowerCase(), isMod = t === "module", isCls = !t || t === "text/javascript" || t === "application/javascript";
-if (isCls && !isMod) { try { new Function(code); } catch (synErr) { window.__UG_UPDATE_ERRORS__.push(tagName + " SyntaxError: " + synErr.message); if (!isolated && !capturedBaseErr) capturedBaseErr = synErr.message; return resolve(); } }
+if (isolated && isCls && !isMod) { try { new Function(code); } catch (synErr) { window.__UG_UPDATE_ERRORS__.push(tagName + " SyntaxError: " + synErr.message); return resolve(); } }
 var jsEl = document.createElement("script"); if (sc.id) jsEl.id = sc.id; if (sc.type) jsEl.type = sc.type;
 jsEl.textContent = isMod ? (code + "\n//# sourceURL=" + tagName + ".mjs") : (isolated ? ("(function(){\ntry{\n" + code + "\n}catch(__ugErr){window.__UG_UPDATE_ERRORS__.push(" + JSON.stringify(tagName + ": ") + "+(__ugErr&&__ugErr.message?__ugErr.message:__ugErr));}\n})();\n//# sourceURL=" + tagName + ".js") : (code + "\n//# sourceURL=" + tagName + ".js"));
 document.body.appendChild(jsEl); resolve();
@@ -366,13 +411,19 @@ ensureHeadLinks(p.headLinks);
 (p.styles || []).forEach(function (st) { var el = document.createElement("style"); if (st.id) el.id = st.id; el.textContent = st.css || ""; document.head.appendChild(el); });
 document.body.removeAttribute("style");
 if (p.bodyId) document.body.id = p.bodyId; if (p.bodyStyle) document.body.setAttribute("style", p.bodyStyle); if (p.bodyClass) document.body.className = p.bodyClass; if (typeof window.__UG_APPLY_DISPLAY_MODE__ === "function") window.__UG_APPLY_DISPLAY_MODE__();
-if (p.hasCustomBody && p.bodyHtml) { document.body.innerHTML = p.bodyHtml; if (!document.getElementById("root")) { var r = document.createElement("div"); r.id = "root"; document.body.insertBefore(r, document.body.firstChild); } }
+if (p.hasCustomBody && p.bodyHtml) {
+var savedAuthNode = document.querySelector("ug-modern-auth-v2");
+document.body.innerHTML = p.bodyHtml;
+if (!document.getElementById("root")) { var r = document.createElement("div"); r.id = "root"; document.body.insertBefore(r, document.body.firstChild); }
+if (savedAuthNode && !document.body.contains(savedAuthNode)) document.body.appendChild(savedAuthNode);
+}
 await loadExternalScripts(p.externalScripts || []);
 await ensureBabelIfNeeded(p.scripts || []);
 installReadyHooks(); isMountingBase = true; var prevOnload = window.onload;
 try { for (var i = 0; i < p.scripts.length; i++) await runScriptSafe(p.scripts[i], "base_script_" + (i + 1), false); if (window.Babel && typeof window.Babel.transformScriptTags === "function") { try { window.Babel.transformScriptTags(); } catch (e) {} } } finally { isMountingBase = false; window.__UG_BASE_MOUNTED__ = true; var list = queuedReadyCallbacks.slice(); queuedReadyCallbacks.length = 0; list.forEach(function (it) { setTimeout(function () { invokeReady(it.target, it.type, it.fn); }, 0); }); }
 setTimeout(function () { if (typeof window.onload === "function" && window.onload !== prevOnload) { try { window.onload(new Event("load")); } catch (e) {} } }, 60);
 }
+
 function adaptRuntimePatchCode(rawCode) {
 var s = String(rawCode || "");
 if (s.indexOf("window.__UG_REACT_READY__") !== -1 && s.indexOf("loadChainWithTimeout") !== -1 && s.indexOf("loadFirebaseCoreModules") === -1 && s.length < 3000) return "";
@@ -476,6 +527,7 @@ applyScopedStyleStates(activeMode);
 if (window.__UG_DEVICE_SYNC__) window.__UG_DEVICE_SYNC__.activeMode = activeMode;
 }
 window.__UG_SYNC_DEVICE_CHANGES__ = function (m) { void syncDeviceScopedChanges(m); };
+
 async function mountLinkedPatchSafe(item, p, fromDeferred) {
 try {
 if (!p || !item) return;
@@ -498,7 +550,7 @@ return;
 }
 mountedPatchIds[item.id] = patchScope;
 ensureHeadLinks(p.headLinks);
-(p.styles || []).forEach(function (st, sIdx) {
+(p.styles || []).forEach(function (st) {
 var splitList = splitCssTextByDeviceBlocks(st.css || "", patchScope);
 splitList.forEach(function (part, pIdx) {
 var el = document.createElement("style"); el.setAttribute("data-ug-update", item.id);
@@ -539,6 +591,7 @@ try { if (window.__UG_ADMIN_RBAC__) { if (window.__UG_LAST_BASE_PAYLOAD__) windo
 window.__UG_LOADED_UPDATES__.push({ id: item.id, version: item.version || 1, title: item.title || item.id, deviceScope: patchScope });
 } catch (err) { window.__UG_UPDATE_ERRORS__.push("Update [" + item.id + "]: " + (err && err.message ? err.message : err)); }
 }
+
 async function showBootError(msg) {
 var good = await idbGet("last_good_base"), hasSafe = !!(good && good.payloadStr), target = document.getElementById("root") || document.body;
 target.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;padding:20px;text-align:center;font-family:Arial,sans-serif;"><div style="width:100%;max-width:460px;background:#fff;border:2px solid #fecdd3;border-radius:22px;padding:24px;"><h2 style="color:#be123c;margin:0 0 8px 0;font-size:19px;font-weight:900;">वेबसाइट Cloud से लोड नहीं हो सकी</h2><p style="color:#475569;font-size:13px;line-height:1.6;margin:0 0 18px 0;word-break:break-word;">' + esc(msg) + '</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' + (hasSafe ? '<button id="ug-safe" type="button" style="background:#059669;color:#fff;border:none;padding:10px 16px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;">सुरक्षित मोड</button>' : "") + '<button id="ug-r1" type="button" style="background:#0284c7;color:#fff;border:none;padding:10px 18px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;">Reload करें</button><button id="ug-r2" type="button" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:10px 16px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;">कैश साफ़ करें</button></div></div></div>';
@@ -546,6 +599,7 @@ var r1 = document.getElementById("ug-r1"); if (r1) r1.onclick = function () { wi
 var r2 = document.getElementById("ug-r2"); if (r2) r2.onclick = async function () { await idbClear(); navWith({ fresh: "1" }); };
 var sf = document.getElementById("ug-safe"); if (sf && hasSafe) sf.onclick = async function () { await idbSet("base_bundle", good); window.location.reload(); };
 }
+
 async function fetchShieldChunksBatched(prefix, count) {
 var total = Number(count || 0), out = new Array(total), BATCH = 4;
 for (var s = 0; s < total; s += BATCH) {
@@ -562,6 +616,7 @@ await Promise.all(ps);
 }
 return out.join("");
 }
+
 function detectFastBootTier() {
 try {
 if (params.get("tier") === "full") return "full";
@@ -579,11 +634,12 @@ return "student";
 }
 var ACTIVE_SHIELD_TIER = detectFastBootTier();
 window.__UG_SHIELD_TIER__ = ACTIVE_SHIELD_TIER;
+
 function startMasterAdminAutoUpgradeWatcher() {
 if (ACTIVE_SHIELD_TIER === "full") return;
 var checked = 0;
 var iv = setInterval(function () {
-checked++; if (checked > 40) { clearInterval(iv); return; }
+checked++; if (checked > 45) { clearInterval(iv); return; }
 try {
 var u = window.__UG_MAIN_AUTH_USER__;
 var em = String((u && u.email) || "").trim().toLowerCase();
@@ -596,49 +652,60 @@ clearInterval(iv);
 localStorage.setItem("ug_user_role_cache_v1", (em && mEm && em === mEm) ? "master" : "admin");
 if (!sessionStorage.getItem("ug_tier_upgraded_once")) {
 sessionStorage.setItem("ug_tier_upgraded_once", "1");
-window.location.reload();
+fetch(EDGE_ORIGIN + "/shield-bundle?tier=full&t=" + Date.now(), { cache: "no-store" })
+.then(function (r) { return r && r.ok ? r.json() : null; })
+.then(async function (j) {
+if (!j || !j.ok || typeof j.jsCode !== "string" || j.jsCode.trim().length < 200) return;
+await idbSet("cloud_permanent_shield_full_v1", { shieldVersion: Number(j.shieldVersion || 1), cssText: String(j.cssText || ""), jsCode: String(j.jsCode || "") });
+if (j.cssText) { var st2 = document.createElement("style"); st2.id = "ug-permanent-full-hot-css"; st2.textContent = j.cssText; (document.head || document.documentElement).appendChild(st2); }
+var sc2 = document.createElement("script"); sc2.id = "ug-permanent-full-hot-shield"; sc2.textContent = j.jsCode + "\n//# sourceURL=ug_cloud_shield_hot_full.js"; (document.head || document.documentElement).appendChild(sc2);
+window.__UG_SHIELD_TIER__ = "full";
+}).catch(function () {});
 }
 }
 } catch (e) {}
 }, 700);
 }
+
 async function backgroundRefreshShieldInIdle(tier, cacheKey, curVer, liveVer) {
 try {
 if (window.__UG_SWR_SHIELD_BG_DONE__) return;
 window.__UG_SWR_SHIELD_BG_DONE__ = true;
 if (liveVer && Number(curVer) > 0 && Number(curVer) === Number(liveVer)) return;
-var url = "https://unlimitedgyan.unlimitedgyantest.workers.dev/shield-bundle?tier=" + encodeURIComponent(tier || "full") + (liveVer ? ("&v=" + liveVer) : ("&t=" + Date.now()));
+var url = EDGE_ORIGIN + "/shield-bundle?tier=" + encodeURIComponent(tier || "full") + (liveVer ? ("&v=" + liveVer) : ("&t=" + Date.now()));
 var r = await fetch(url, { cache: "no-store" }).catch(function () { return null; });
 if (!r || !r.ok) return;
 var j = await r.json().catch(function () { return null; });
 if (!j || !j.ok || typeof j.jsCode !== "string" || j.jsCode.trim().length < 200) return;
 var newVer = Number(j.shieldVersion || liveVer || 0);
 if (newVer > 0 && Number(curVer) === newVer) return;
-try { new Function(j.jsCode); } catch (synErr) { return; }
 var freshBundle = { shieldVersion: newVer || Number(curVer) || 1, cssText: String(j.cssText || ""), jsCode: String(j.jsCode || "") };
 await idbSet(cacheKey, freshBundle);
 try { localStorage.setItem("ug_swr_ver_v1", String(freshBundle.shieldVersion)); } catch (eLs) {}
 } catch (bgErr) {}
 }
-async function loadAndMountCloudPermanentShield(shieldDoc) {
+
+async function loadAndMountCloudPermanentShield(optionalShieldDoc) {
 if (!USE_CLOUD_SHIELD) return false;
 try {
 var _swrTier = (typeof ACTIVE_SHIELD_TIER === "string" && ACTIVE_SHIELD_TIER) ? ACTIVE_SHIELD_TIER : "full";
 var cacheKey = "cloud_permanent_shield_" + _swrTier + "_v1";
 var cached = forceFresh ? null : await idbGet(cacheKey);
 var chosen = null;
-var liveShieldVer = Number((shieldDoc && shieldDoc.shieldVersion) || 0);
+var liveShieldVer = Number((optionalShieldDoc && optionalShieldDoc.shieldVersion) || EXPECTED_SHIELD_VERSION || 0);
+
 if (!forceFresh && cached && typeof cached.jsCode === "string" && cached.jsCode.trim().length > 200) {
 chosen = cached;
 try { localStorage.setItem("ug_swr_ver_v1", String(cached.shieldVersion || 1)); } catch (eLs1) {}
-setTimeout(function () {
+runWhenIdle(function () {
 void backgroundRefreshShieldInIdle(_swrTier, cacheKey, Number(cached.shieldVersion || 0), liveShieldVer);
-}, 1500);
-} else if (_swrTier === "student") {
-var stuUrl = "https://unlimitedgyan.unlimitedgyantest.workers.dev/shield-bundle?tier=student" + (liveShieldVer ? ("&v=" + liveShieldVer) : ("&t=" + Date.now()));
-var stuResp = await fetch(stuUrl, { cache: forceFresh ? "no-store" : "default" }).catch(function () { return null; });
-if (stuResp && stuResp.ok) {
-var sj = await stuResp.json().catch(function () { return null; });
+}, 3500);
+} else {
+// Single fast Brotli Edge fetch (eliminates wasted extra Firestore permanent_shield_bundle call!)
+var edgeUrl = EDGE_ORIGIN + "/shield-bundle?tier=" + encodeURIComponent(_swrTier) + (liveShieldVer && !forceFresh ? ("&v=" + liveShieldVer) : ("&t=" + Date.now()));
+var edgeResp = await fetch(edgeUrl, { cache: forceFresh ? "no-store" : "default" }).catch(function () { return null; });
+if (edgeResp && edgeResp.ok) {
+var sj = await edgeResp.json().catch(function () { return null; });
 if (sj && sj.ok && typeof sj.jsCode === "string" && sj.jsCode.trim().length > 200) {
 chosen = { shieldVersion: Number(sj.shieldVersion || liveShieldVer || 1), cssText: String(sj.cssText || ""), jsCode: String(sj.jsCode || "") };
 await idbSet(cacheKey, chosen);
@@ -646,20 +713,22 @@ try { localStorage.setItem("ug_swr_ver_v1", String(chosen.shieldVersion || 1)); 
 }
 }
 }
-if (!chosen && shieldDoc && shieldDoc.isChunked && Number(shieldDoc.chunkCount) > 0) {
+
+if (!chosen) {
+var shieldDoc = optionalShieldDoc || await fsGetDoc("permanent_shield_bundle", 12000).catch(function () { return null; });
+if (shieldDoc && shieldDoc.isChunked && Number(shieldDoc.chunkCount) > 0) {
 var rawJoined = await fetchShieldChunksBatched(shieldDoc.chunkPrefix || "shield_chunk_", shieldDoc.chunkCount);
 var parsedSh = JSON.parse(rawJoined);
 if (parsedSh && typeof parsedSh.jsCode === "string" && parsedSh.jsCode.trim()) {
-chosen = { shieldVersion: liveShieldVer || 1, cssText: String(parsedSh.cssText || ""), jsCode: String(parsedSh.jsCode || "") };
+chosen = { shieldVersion: Number(shieldDoc.shieldVersion || 1), cssText: String(parsedSh.cssText || ""), jsCode: String(parsedSh.jsCode || "") };
 await idbSet(cacheKey, chosen);
-try { localStorage.setItem("ug_swr_ver_v1", String(chosen.shieldVersion || 1)); } catch (eLs3) {}
 }
-} else if (!chosen && shieldDoc && typeof shieldDoc.jsCode === "string" && shieldDoc.jsCode.trim()) {
-chosen = { shieldVersion: liveShieldVer || 1, cssText: String(shieldDoc.cssText || ""), jsCode: String(shieldDoc.jsCode || "") };
+} else if (shieldDoc && typeof shieldDoc.jsCode === "string" && shieldDoc.jsCode.trim()) {
+chosen = { shieldVersion: Number(shieldDoc.shieldVersion || 1), cssText: String(shieldDoc.cssText || ""), jsCode: String(shieldDoc.jsCode || "") };
 await idbSet(cacheKey, chosen);
-try { localStorage.setItem("ug_swr_ver_v1", String(chosen.shieldVersion || 1)); } catch (eLs4) {}
-} else if (!chosen && cached && typeof cached.jsCode === "string" && cached.jsCode.trim()) {
+} else if (cached && typeof cached.jsCode === "string" && cached.jsCode.trim()) {
 chosen = cached;
+}
 }
 if (!chosen) return false;
 window.__UG_LOADED_SHIELD_OBJ__ = chosen;
@@ -670,10 +739,6 @@ stEl.textContent = chosen.cssText;
 (document.head || document.documentElement).appendChild(stEl);
 }
 if (!document.getElementById("ug-permanent-main-lock-shield")) {
-try { new Function(chosen.jsCode); } catch (shSynErr) {
-window.__UG_UPDATE_ERRORS__.push("Shield SyntaxError: " + (shSynErr && shSynErr.message ? shSynErr.message : shSynErr));
-return false;
-}
 installReadyHooks();
 var scEl = document.createElement("script");
 scEl.id = "ug-permanent-main-lock-shield";
@@ -689,10 +754,10 @@ window.__UG_UPDATE_ERRORS__.push("CloudShield: " + (e && e.message ? e.message :
 return false;
 }
 }
-async function bootFromFirebaseCloud() {
-initSafeGlobalsAndErrorWatcher();
-if (typeof window.loadPdfJs !== "function") {
-window.loadPdfJs = function (opts) {
+
+function registerBlobSafePdfJsFallback() {
+if (typeof window.loadPdfJs === "function") return;
+window.loadPdfJs = function () {
 var cdns = [
 ["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"],
 ["https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js", "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"],
@@ -707,15 +772,11 @@ window.__UG_PDFJS_LOAD_PROMISE__ = (async function () {
 var errs = [];
 for (var i = 0; i < cdns.length; i++) {
 try {
-await new Promise(function (res, rej) {
-var s = document.createElement("script"); s.src = cdns[i][0]; s.async = true; s.crossOrigin = "anonymous";
-var done = false, tm = setTimeout(function () { if (!done) { done = true; try { s.remove(); } catch (e) {} rej(new Error("Timeout " + cdns[i][0])); } }, 12000);
-s.onload = function () { if (!done) { done = true; clearTimeout(tm); if (window.pdfjsLib && window.pdfjsLib.getDocument) res(); else rej(new Error("Missing pdfjsLib")); } };
-s.onerror = function () { if (!done) { done = true; clearTimeout(tm); try { s.remove(); } catch (e) {} rej(new Error("Failed " + cdns[i][0])); } };
-(document.head || document.documentElement).appendChild(s);
-});
+await loadScriptFast(cdns[i][0], 12000);
+if (!window.pdfjsLib || typeof window.pdfjsLib.getDocument !== "function") throw new Error("Missing pdfjsLib");
+try { await loadScriptFast(cdns[i][1], 6000); } catch (eW) {}
 if (!window.pdfjsLib.GlobalWorkerOptions) window.pdfjsLib.GlobalWorkerOptions = {};
-window.pdfjsLib.GlobalWorkerOptions.workerSrc = cdns[i][1];
+try { var shim = "try{importScripts(" + JSON.stringify(cdns[i][1]) + ");}catch(e){}"; window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([shim], { type: "application/javascript" })); } catch (bErr) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = cdns[i][1]; }
 return window.pdfjsLib;
 } catch (e) { errs.push(e && e.message ? e.message : String(e)); }
 }
@@ -725,55 +786,47 @@ throw new Error("PDF.js failed on all CDNs: " + errs.join(" | "));
 return window.__UG_PDFJS_LOAD_PROMISE__;
 };
 }
-setTimeout(function () { if (document.getElementById("ug-cloud-loader-ui") && capturedBaseErr) void showBootError("स्क्रिप्ट एरर: " + capturedBaseErr); }, 6500);
+
+/* ==================== FULL REACT BASE APP BOOT (EAGER FOR LOGGED-IN / ON-DEMAND FOR GUESTS) ==================== */
+function bootFullBaseApp() {
+if (baseBootPromise) return baseBootPromise;
+baseBootPromise = (async function () {
 try {
-var reactWait = Promise.race([window.__UG_REACT_READY__ || Promise.resolve(false), new Promise(function (r) { setTimeout(function () { r(false); }, 11000); })]);
-if (targetPageId) {
-setStatus("लिंक किया पेज (" + targetPageId + ") लोड हो रहा है…");
-var pMan = await fsGetDoc("upd_" + targetPageId + "_manifest").catch(function () { return null; });
-if (!pMan && Array.isArray(EMBEDDED_LINKED_ITEMS)) pMan = EMBEDDED_LINKED_ITEMS.find(function (x) { return x && x.id === targetPageId; }) || null;
-var pData = await getCachedOrFreshBundle("page_" + targetPageId, pMan && pMan.version, "upd_" + targetPageId + "_chunk_", pMan && pMan.chunkCount, "पेज डाउनलोड हो रहा है…");
-if (!pData) throw new Error("पेज ?page=" + targetPageId + " Cloud में नहीं मिला।");
-await reactWait; await mountBaseBundle(pData.payloadObj); return;
-}
-var activeManId = useBackup ? "backup_manifest" : "manifest", activePref = useBackup ? "backup_chunk_" : "chunk_", activeKey = useBackup ? "backup_base_bundle" : "base_bundle";
+var reactWait = Promise.race([ensureCoreAppLibraries(), new Promise(function (r) { setTimeout(function () { r(false); }, 11000); })]);
+var activeManId = useBackup ? "backup_manifest" : "manifest";
+var activePref = useBackup ? "backup_chunk_" : "chunk_";
+var activeKey = useBackup ? "backup_base_bundle" : "base_bundle";
+
 var preCachedBase = forceFresh ? null : await idbGet(activeKey);
-var preCachedShield = forceFresh ? null : await idbGet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1");
 var savedSyncTag = forceFresh ? "" : String((await idbGet("last_build_sync_id")) || "");
 var sameBuildSync = !!(savedSyncTag && savedSyncTag.indexOf(BUILD_SYNC_ID) === 0);
-var canInstantCacheBoot = !!(sameBuildSync && preCachedBase && preCachedBase.schema === CACHE_SCHEMA && preCachedBase.payloadStr && (!USE_CLOUD_SHIELD || (preCachedShield && preCachedShield.jsCode && Number(preCachedShield.shieldVersion || 0) >= EXPECTED_SHIELD_VERSION)));
-if (canInstantCacheBoot) {
-if (USE_CLOUD_SHIELD && preCachedShield) {
-await loadAndMountCloudPermanentShield(null);
-}
+
+if (sameBuildSync && preCachedBase && preCachedBase.schema === CACHE_SCHEMA && preCachedBase.payloadStr) {
 var fastBaseObj = JSON.parse(preCachedBase.payloadStr);
 await reactWait;
 await mountBaseBundle(fastBaseObj);
 startMasterAdminAutoUpgradeWatcher();
 var bsFast = document.getElementById("ug-boot-loader-style"); if (bsFast && !document.getElementById("ug-cloud-loader-ui")) bsFast.remove();
-setTimeout(function () {
+runWhenIdle(function () {
 fsGetDoc(activeManId, 10000).catch(function () { return null; }).then(async function (bgMan) {
 if (bgMan && Number(bgMan.version) > Number(preCachedBase.version || 0) && Number(bgMan.chunkCount) > 0) {
 var freshStr = await fetchChunks(activePref, bgMan.chunkCount).catch(function () { return ""; });
 if (freshStr) await idbSet(activeKey, { schema: CACHE_SCHEMA, version: bgMan.version, payloadStr: freshStr, savedAt: Date.now() });
 }
 }).catch(function () {});
-}, 2200);
+}, 3000);
 return;
 }
+
 var metaWaitMs = 12000;
-var manifest = null, regDoc = null, shieldDoc = null, regOk = false, regItems = [];
-try {
+var manifest = null, regDoc = null, regOk = false, regItems = [];
 var metaPair = await Promise.all([
 fsGetDoc(activeManId, metaWaitMs).catch(function () { return null; }),
-skipPatches ? Promise.resolve(null) : fsGetDoc("updates_registry", metaWaitMs).then(function (d) { regOk = true; return d; }).catch(function () { return null; }),
-USE_CLOUD_SHIELD ? fsGetDoc("permanent_shield_bundle", metaWaitMs).catch(function () { return null; }) : Promise.resolve(null)
+skipPatches ? Promise.resolve(null) : fsGetDoc("updates_registry", metaWaitMs).then(function (d) { regOk = true; return d; }).catch(function () { return null; })
 ]);
 manifest = metaPair[0];
 regDoc = metaPair[1];
-shieldDoc = metaPair[2];
-} catch (e) {}
-await loadAndMountCloudPermanentShield(shieldDoc);
+
 if (!skipPatches) {
 if (regOk) {
 if (regDoc && typeof regDoc.itemsJson === "string") { try { regItems = JSON.parse(regDoc.itemsJson); } catch (e) {} }
@@ -784,18 +837,20 @@ var cReg = await idbGet("updates_registry_cache");
 regItems = (Array.isArray(cReg) && cReg.length) ? cReg : EMBEDDED_LINKED_ITEMS;
 }
 }
+
 var enabledPatches = (regItems || []).filter(function (it) { return it && it.mode === "patch" && it.enabled !== false && it.id; });
-var liveVerTag = BUILD_SYNC_ID + "_live_" + (manifest && manifest.version ? manifest.version : EXPECTED_BASE_VERSION) + "_sh_" + (shieldDoc && shieldDoc.shieldVersion ? shieldDoc.shieldVersion : EXPECTED_SHIELD_VERSION);
+var liveVerTag = BUILD_SYNC_ID + "_live_" + (manifest && manifest.version ? manifest.version : EXPECTED_BASE_VERSION) + "_sh_" + (window.__UG_CLOUD_SHIELD_VERSION__ || EXPECTED_SHIELD_VERSION);
 var lastSync = String((await idbGet("last_build_sync_id")) || "");
 if (lastSync.indexOf(BUILD_SYNC_ID) !== 0) { await idbClear(); }
 if (lastSync !== liveVerTag) { await idbSet("last_build_sync_id", liveVerTag); }
 if (window.__UG_LOADED_SHIELD_OBJ__ && window.__UG_LOADED_SHIELD_OBJ__.jsCode) { await idbSet("cloud_permanent_shield_" + ACTIVE_SHIELD_TIER + "_v1", window.__UG_LOADED_SHIELD_OBJ__); }
+
 var cachedLocal = forceFresh ? null : await idbGet(activeKey);
 var hasCache = !!(cachedLocal && cachedLocal.schema === CACHE_SCHEMA && cachedLocal.payloadStr);
 var baseData = null;
 try {
 if (manifest || hasCache) {
-baseData = await getCachedOrFreshBundle(activeKey, manifest && manifest.version, activePref, manifest && manifest.chunkCount, "मुख्य वेबसाइट (v" + (manifest ? manifest.version : 1) + ") लोड हो रही है…");
+baseData = await getCachedOrFreshBundle(activeKey, manifest && manifest.version, activePref, manifest && manifest.chunkCount, "मुख्य वेबसाइट लोड हो रही है…");
 }
 } catch (netErr) {
 if (hasCache) { try { baseData = { version: cachedLocal.version, payloadStr: cachedLocal.payloadStr, payloadObj: JSON.parse(cachedLocal.payloadStr) }; } catch (e) {} }
@@ -811,7 +866,7 @@ if (baseData && baseData.payloadObj) {
 await mountBaseBundle(baseData.payloadObj);
 } else if (enabledPatches.length > 0) {
 var firstPatch = enabledPatches[0];
-var firstData = await getCachedOrFreshBundle("patch_" + firstPatch.id, firstPatch.version, "upd_" + firstPatch.id + "_chunk_", firstPatch.chunkCount, "वेबसाइट (" + (firstPatch.title || firstPatch.id) + ") लोड हो रही है…");
+var firstData = await getCachedOrFreshBundle("patch_" + firstPatch.id, firstPatch.version, "upd_" + firstPatch.id + "_chunk_", firstPatch.chunkCount, "वेबसाइट लोड हो रही है…");
 if (!firstData || !firstData.payloadObj) throw new Error("Cloud से फ़ाइल लोड नहीं हो सकी।");
 await mountBaseBundle(firstData.payloadObj);
 window.__UG_LOADED_UPDATES__.push({ id: firstPatch.id, version: firstPatch.version || 1, title: firstPatch.title || firstPatch.id });
@@ -819,39 +874,100 @@ patchStartIdx = 1;
 } else {
 throw new Error("Cloud में अभी कोई वेबसाइट अपलोड नहीं है। कृपया Cloud Uploader से फ़ाइल अपलोड करें।");
 }
+
 for (var pIdx = patchStartIdx; pIdx < enabledPatches.length; pIdx++) {
 var pItem = enabledPatches[pIdx];
 try {
-var pBundle = await getCachedOrFreshBundle("patch_" + pItem.id, pItem.version, "upd_" + pItem.id + "_chunk_", pItem.chunkCount, "फ़ीचर #" + (pIdx + 1) + " (" + (pItem.title || pItem.id) + ") जुड़ रहा है…");
-if (pBundle && pBundle.payloadObj) {
-await mountLinkedPatchSafe(pItem, pBundle.payloadObj);
-}
+var pBundle = await getCachedOrFreshBundle("patch_" + pItem.id, pItem.version, "upd_" + pItem.id + "_chunk_", pItem.chunkCount, "फ़ीचर #" + (pIdx + 1) + " जुड़ रहा है…");
+if (pBundle && pBundle.payloadObj) await mountLinkedPatchSafe(pItem, pBundle.payloadObj);
 } catch (patchErr) {
 window.__UG_UPDATE_ERRORS__.push("Patch [" + pItem.id + "]: " + (patchErr && patchErr.message ? patchErr.message : patchErr));
 }
 }
-window.__UG_CLOUD_LINK__ = {
-mode: "multi-file-auto-merge",
-baseLoaded: !!(baseData && baseData.payloadObj),
-mergedFilesCount: enabledPatches.length,
-mergedFiles: enabledPatches.map(function (x) { return x.title || x.id; })
-};
+
+window.__UG_CLOUD_LINK__ = { mode: "multi-file-auto-merge", baseLoaded: !!(baseData && baseData.payloadObj), mergedFilesCount: enabledPatches.length, mergedFiles: enabledPatches.map(function (x) { return x.title || x.id; }) };
 var sensedNow = getLiveSensedDeviceMode();
 applyScopedStyleStates(sensedNow);
-window.__UG_DEVICE_SYNC__ = {
-activeMode: sensedNow,
-loadedInActiveMode: window.__UG_LOADED_UPDATES__.slice(),
-isolatedMobileCount: deferredPatchesByMode.mobile.length,
-isolatedDesktopCount: deferredPatchesByMode.desktop.length
-};
-var _ugSyncW = window.innerWidth, _ugSyncT = null; window.addEventListener("resize", function () { if (window.innerWidth === _ugSyncW) return; _ugSyncW = window.innerWidth; clearTimeout(_ugSyncT); _ugSyncT = setTimeout(function () { void syncDeviceScopedChanges(getLiveSensedDeviceMode()); }, 160); }, { passive: true });
+window.__UG_DEVICE_SYNC__ = { activeMode: sensedNow, loadedInActiveMode: window.__UG_LOADED_UPDATES__.slice(), isolatedMobileCount: deferredPatchesByMode.mobile.length, isolatedDesktopCount: deferredPatchesByMode.desktop.length };
+var _ugSyncW = window.innerWidth, _ugSyncT = null;
+window.addEventListener("resize", function () { if (window.innerWidth === _ugSyncW) return; _ugSyncW = window.innerWidth; clearTimeout(_ugSyncT); _ugSyncT = setTimeout(function () { void syncDeviceScopedChanges(getLiveSensedDeviceMode()); }, 160); }, { passive: true });
 window.addEventListener("orientationchange", function () { setTimeout(function () { void syncDeviceScopedChanges(getLiveSensedDeviceMode()); }, 120); });
 startMasterAdminAutoUpgradeWatcher();
 var bs = document.getElementById("ug-boot-loader-style"); if (bs && !document.getElementById("ug-cloud-loader-ui")) bs.remove();
 if (baseData && baseData.payloadStr) {
-setTimeout(function () { if (!document.getElementById("ug-cloud-loader-ui")) { var bs2 = document.getElementById("ug-boot-loader-style"); if (bs2) bs2.remove(); void idbSet("last_good_base", { schema: CACHE_SCHEMA, version: baseData.version, payloadStr: baseData.payloadStr, savedAt: Date.now() }); } }, 2500);
+runWhenIdle(function () {
+if (!document.getElementById("ug-cloud-loader-ui")) {
+var bs2 = document.getElementById("ug-boot-loader-style"); if (bs2) bs2.remove();
+void idbSet("last_good_base", { schema: CACHE_SCHEMA, version: baseData.version, payloadStr: baseData.payloadStr, savedAt: Date.now() });
 }
-} catch (err) { await showBootError(err && err.message ? err.message : "इंटरनेट जाँचें और पेज Reload करें।"); }
+}, 2800);
+}
+} catch (err) {
+await showBootError(err && err.message ? err.message : "इंटरनेट जाँचें और पेज Reload करें।");
+}
+})();
+return baseBootPromise;
+}
+
+async function bootFromFirebaseCloud() {
+initSafeGlobalsAndErrorWatcher();
+registerBlobSafePdfJsFallback();
+setTimeout(function () { if (document.getElementById("ug-cloud-loader-ui") && capturedBaseErr) void showBootError("स्क्रिप्ट एरर: " + capturedBaseErr); }, 6500);
+
+try {
+if (targetPageId) {
+setStatus("लिंक किया पेज (" + targetPageId + ") लोड हो रहा है…");
+var reactP = ensureCoreAppLibraries();
+var pMan = await fsGetDoc("upd_" + targetPageId + "_manifest").catch(function () { return null; });
+if (!pMan && Array.isArray(EMBEDDED_LINKED_ITEMS)) pMan = EMBEDDED_LINKED_ITEMS.find(function (x) { return x && x.id === targetPageId; }) || null;
+var pData = await getCachedOrFreshBundle("page_" + targetPageId, pMan && pMan.version, "upd_" + targetPageId + "_chunk_", pMan && pMan.chunkCount, "पेज डाउनलोड हो रहा है…");
+if (!pData) throw new Error("पेज ?page=" + targetPageId + " Cloud में नहीं मिला।");
+await reactP; await mountBaseBundle(pData.payloadObj); return;
+}
+
+var isGuestFastPath = Boolean(!isRememberedBoot && !skipPatches && !useBackup && USE_CLOUD_SHIELD);
+
+if (isGuestFastPath) {
+// ⚡ GUEST ULTRA-FAST PATH (95+ PageSpeed): Mount ONLY lightweight Student Shield + 3-Tab Modern Login first!
+var shieldMounted = await loadAndMountCloudPermanentShield(null);
+// If Modern Login overlay didn't mount within 450ms (e.g., disabled), immediately boot full Base App cleanly
+var fallbackCheck = setTimeout(function () {
+if (!document.querySelector("ug-modern-auth-v2")) void bootFullBaseApp();
+}, 450);
+
+if (!shieldMounted) {
+clearTimeout(fallbackCheck);
+await bootFullBaseApp();
+return;
+}
+
+// Warm up Base React App on first real user interaction OR auth completion (Zero TBT on initial load!)
+var warmed = false;
+function kickWarmup() {
+if (warmed) return;
+warmed = true;
+clearTimeout(fallbackCheck);
+void bootFullBaseApp();
+}
+["pointerdown", "touchstart", "keydown", "focusin"].forEach(function (evName) {
+document.addEventListener(evName, kickWarmup, { once: true, passive: true, capture: true });
+});
+var authWatchIv = setInterval(function () {
+if (window.__UG_MAIN_AUTH_OK__ || window.__UG_MAIN_AUTH_USER__) {
+clearInterval(authWatchIv);
+kickWarmup();
+}
+}, 120);
+return;
+}
+
+// Logged-in / Safe / Backup Path: Load Shield + Core Libs + Base App in PARALLEL!
+void ensureCoreAppLibraries();
+await loadAndMountCloudPermanentShield(null);
+await bootFullBaseApp();
+} catch (err) {
+await showBootError(err && err.message ? err.message : "इंटरनेट जाँचें और पेज Reload करें।");
+}
 }
 bootFromFirebaseCloud();
 })();
