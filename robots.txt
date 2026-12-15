@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /fs/
+Disallow: /auth/
+Disallow: /shield-bundle
+Disallow: /diagnose-shield
+
+Sitemap: https://unlimitedgyan.in/sitemap.xml
