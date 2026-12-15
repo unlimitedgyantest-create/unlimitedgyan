@@ -1,10 +1,10 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-// worker.js — Complete Production Edition (v7.3.4 — 0 Syntax Errors)
+// worker.js — Complete Production Edition (v7.3.7 — Zero Technical Error & Clean Student OTP)
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var WORKER_VERSION = "7.3.6-permanent-clean-otp-zero-voice-complete";
+var WORKER_VERSION = "7.3.7-permanent-clean-student-otp-no-voice-error";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -617,7 +617,7 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     const rawTpl = String((await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE)) || "").trim();
     if (isTwoFactorNonDltVoiceRiskTemplate(rawTpl)) {
       blockedVoiceRiskOn2Factor = true;
-      lastProviderErr = "\uD83D\uDEAB \u092B\u093C\u094B\u0928 \u0915\u0949\u0932 \u0930\u094B\u0915\u0940 \u0917\u0908! 2Factor.in \u092C\u093F\u0928\u093E Approved DLT SMS Template \u0915\u0947 \u092B\u093C\u094B\u0928 \u0915\u0949\u0932 (Voice OTP) \u0932\u0917\u093E \u0926\u0947\u0924\u093E \u0939\u0948\u0964 \u0915\u0947\u0935\u0932 Text SMS OTP \u0915\u0947 \u0932\u093F\u090F Cloudflare Secrets \u092E\u0947\u0902 FAST2SMS_API_KEY (+ FAST2SMS_ROUTE=q) \u091C\u094B\u0921\u093C\u0947\u0902 \u092F\u093E 2Factor \u0915\u093E DLT-Approved Template \u0928\u093E\u092E SMS_2FACTOR_TEMPLATE \u092E\u0947\u0902 \u0921\u093E\u0932\u0947\u0902\u0964";
+      lastProviderErr = "sms_dlt_pending";
     } else {
       const cleanKey = encodeURIComponent(twoFactorKey.trim());
       const tplName = encodeURIComponent(rawTpl);
@@ -637,27 +637,22 @@ async function sendIndianSmsOtp(env, phone10, otp) {
             viaVoiceFallback: false
           };
         }
-        lastProviderErr = "2Factor SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.Details || ("HTTP " + r.status));
+        lastProviderErr = "2Factor SMS error: " + String(j.Details || ("HTTP " + r.status));
         if (/invalid\s*api\s*key|insufficient|balance|unauthorized/i.test(lastProviderErr)) break;
       }
     }
   }
 
-  if (anyProviderConfigured) {
-    return {
-      ok: false,
-      voiceCallBlocked: blockedVoiceRiskOn2Factor,
-      smsDltRequired: blockedVoiceRiskOn2Factor,
-      viaVoiceFallback: false,
-      error: lastProviderErr
-    };
-  }
-
+  // Never expose internal secret names or gateway warnings to Student UI!
+  const cleanUserMsg = "\u092E\u094B\u092C\u093E\u0907\u0932 SMS \u0938\u0947\u0935\u093E \u0905\u092D\u0940 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0930\u0942\u092A \u0938\u0947 \u0905\u0928\u0941\u092A\u0932\u092C\u094D\u0927 \u0939\u0948 \u2014 \u0915\u0943\u092A\u092F\u093E \u0905\u092A\u0928\u0940 Email ID \u0926\u0930\u094D\u091C \u0915\u0930\u0947\u0902 \u0924\u093E\u0915\u093F 6-\u0905\u0902\u0915 \u0915\u093E OTP \u0924\u0941\u0930\u0902\u0924 Email \u092A\u0930 \u092D\u0947\u091C\u093E \u091C\u093E \u0938\u0915\u0947\u0964";
   return {
     ok: false,
-    smsNotConfigured: true,
+    voiceCallBlocked: blockedVoiceRiskOn2Factor,
+    smsDltRequired: blockedVoiceRiskOn2Factor,
+    smsNotConfigured: !anyProviderConfigured,
     viaVoiceFallback: false,
-    error: "Mobile Text SMS \u0917\u0947\u091F\u0935\u0947 \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948: Cloudflare Secrets \u092E\u0947\u0902 FAST2SMS_API_KEY (+ FAST2SMS_ROUTE=q) \u092F\u093E 2Factor DLT Template \u091C\u094B\u0921\u093C\u0947\u0902\u0964"
+    reasonCode: blockedVoiceRiskOn2Factor ? "SMS_DLT_PENDING" : (anyProviderConfigured ? "SMS_GATEWAY_ERROR" : "SMS_NOT_CONFIGURED"),
+    error: cleanUserMsg
   };
 }
 __name(sendIndianSmsOtp, "sendIndianSmsOtp");
@@ -762,6 +757,7 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
   const purpose = String(reqBody && reqBody.purpose || "login").trim().toLowerCase();
   const isVerifyOnly = purpose === "verify_mobile" || purpose === "signup" || purpose === "update_phone";
   const requesterUid = String(reqBody && reqBody.uid || "").trim();
+  const backupEmailInput = String(reqBody && (reqBody.backupEmail || reqBody.email) || "").trim().toLowerCase();
 
   const rl = checkOtpSendRateLimit(clientIp, (isVerifyOnly ? "vfy_" : "ph_") + phone10);
   if (!rl.allowed) {
@@ -770,7 +766,7 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
   const sa = await loadFirebaseServiceAccount(env);
   const dirDoc = await fetchPublicDirectoryDoc(env, PHONE_DIR_COL, phone10).catch(() => null);
 
-  // MODE A: New Student Sign-Up OR Settings Profile Mobile Change Verification (STRICT SMS ONLY)
+  // MODE A: New Student Sign-Up OR Settings Profile Mobile Change Verification (STRICT SMS ONLY — ZERO VOICE CALL + SMART EMAIL BACKUP)
   if (isVerifyOnly) {
     if (dirDoc && dirDoc.uid && (!requesterUid || String(dirDoc.uid) !== requesterUid)) {
       return jsonResp({
@@ -780,19 +776,29 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
     }
     const otpV = generateSecure6DigitOtp();
     const smsResV = await sendIndianSmsOtp(env, phone10, otpV).catch((e) => ({ ok: false, error: String(e) }));
-    if (!smsResV.ok) {
+    let mailResV = { ok: false };
+    const hasBackupEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(backupEmailInput);
+
+    // If Text SMS is unavailable (Voice Call hard-blocked), seamlessly deliver OTP to student's Email so Sign-Up never breaks!
+    if (!smsResV.ok && hasBackupEmail) {
+      mailResV = await sendEmailOtpMessage(env, backupEmailInput, otpV).catch((e) => ({ ok: false, error: String(e) }));
+    }
+
+    if (!smsResV.ok && !mailResV.ok) {
       return jsonResp(
         {
           ok: false,
+          needBackupEmail: !hasBackupEmail,
           voiceCallBlocked: !!smsResV.voiceCallBlocked,
-          smsDltRequired: !!smsResV.smsDltRequired,
-          smsNotConfigured: !!smsResV.smsNotConfigured,
-          error: smsResV.error || "SMS OTP \u0928\u0939\u0940\u0902 \u092D\u0947\u091C\u093E \u091C\u093E \u0938\u0915\u093E\u0964"
+          error: !hasBackupEmail
+            ? "\u0915\u0943\u092A\u092F\u093E \u0928\u0940\u091A\u0947 \u0905\u092A\u0928\u0940 \u0938\u0939\u0940 Email ID \u092D\u0940 \u092D\u0930\u0947\u0902 \u0914\u0930 \u0926\u094B\u092C\u093E\u0930\u093E OTP \u092C\u091F\u0928 \u0926\u092C\u093E\u090F\u0901 \u2014 6-\u0905\u0902\u0915 \u0915\u093E OTP \u0924\u0941\u0930\u0902\u0924 \u092D\u0947\u091C\u093E \u091C\u093E\u090F\u0917\u093E\u0964"
+            : (smsResV.error || "OTP \u092D\u0947\u091C\u0928\u0947 \u092E\u0947\u0902 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0924\u094D\u0930\u0941\u091F\u093F \u2014 \u0915\u0943\u092A\u092F\u093E \u0926\u094B\u092C\u093E\u0930\u093E \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964")
         },
-        smsResV.voiceCallBlocked ? 412 : (smsResV.smsNotConfigured ? 503 : 502),
+        !hasBackupEmail ? 400 : 503,
         corsHeaders
       );
     }
+
     const expV = Date.now() + 10 * 60 * 1e3;
     const nonceBytesV = new Uint8Array(8);
     crypto.getRandomValues(nonceBytesV);
@@ -805,9 +811,11 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
         ok: true,
         channel: "mobile",
         purpose,
-        provider: smsResV.provider,
-        deliveryMode: "sms",
-        mobileSent: true,
+        provider: smsResV.ok ? smsResV.provider : mailResV.provider,
+        deliveryMode: smsResV.ok ? "sms" : "email_backup_only",
+        mobileSent: !!smsResV.ok,
+        emailBackupSent: !!mailResV.ok,
+        maskedEmail: mailResV.ok ? maskEmailSimple(backupEmailInput) : "",
         mobileViaVoiceFallback: false,
         smsSessionId: smsResV.sessionId || "",
         expiresInSec: 600,
@@ -831,8 +839,8 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
   ]);
   if (!smsRes.ok && !mailRes.ok) {
     return jsonResp(
-      { ok: false, smsNotConfigured: !!smsRes.smsNotConfigured, error: smsRes.error || mailRes.error || "OTP \u0928\u0939\u0940\u0902 \u092D\u0947\u091C\u093E \u091C\u093E \u0938\u0915\u093E\u0964" },
-      smsRes.smsNotConfigured ? 503 : 502,
+      { ok: false, error: "OTP \u092D\u0947\u091C\u0928\u0947 \u092E\u0947\u0902 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0938\u092E\u0938\u094D\u092F\u093E \u2014 \u0915\u0943\u092A\u092F\u093E Email OTP \u092F\u093E Google Login \u0915\u093E \u0909\u092A\u092F\u094B\u0917 \u0915\u0930\u0947\u0902\u0964" },
+      503,
       corsHeaders
     );
   }
@@ -852,9 +860,8 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
       mobileSent: !!smsRes.ok,
       mobileViaVoiceFallback: false,
       smsSessionId: smsRes.sessionId || "",
-      smsError: smsRes.ok ? "" : String(smsRes.error || ""),
+      smsError: smsRes.ok ? "" : "Email OTP \u0938\u0915\u094D\u0930\u093F\u092F",
       emailBackupSent: !!mailRes.ok,
-      emailError: mailRes.ok ? "" : String(mailRes.error || ""),
       maskedEmail: mailRes.ok ? maskEmailSimple(linkedEmail) : "",
       expiresInSec: 600,
       challengeToken: metaB64 + "." + sig
