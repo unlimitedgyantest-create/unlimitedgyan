@@ -1,10 +1,10 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-// worker.js — Complete Production Edition (v7.3.1 — 0 Syntax Errors)
+// worker.js — Complete Production Edition (v7.3.4 — 0 Syntax Errors)
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var WORKER_VERSION = "7.3.1-strict-sms-only-verify-mobile-otp";
+var WORKER_VERSION = "7.3.4-strict-sms-only-deploy-fix";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -143,7 +143,11 @@ async function collectAll20Keys(env, request, reqBody) {
     "SMS_2FACTOR_API_KEY",
     "TWOFACTOR_API_KEY",
     "SMS_2FACTOR_TEMPLATE",
+    "SMS_2FACTOR_DLT_APPROVED",
     "FAST2SMS_API_KEY",
+    "FAST2SMS_ROUTE",
+    "FAST2SMS_DLT_SENDER_ID",
+    "FAST2SMS_DLT_TEMPLATE_ID",
     "MSG91_AUTH_KEY",
     "MSG91_TEMPLATE_ID",
     "GMAIL_OTP_WEBHOOK_URL",
@@ -461,107 +465,136 @@ __name2(getGoogleAdminAccessToken, "getGoogleAdminAccessToken");
 
 async function lookupFirebaseUserByEmailAdmin(env, sa, email) {
   try {
+    const token = await getGoogleAdminAccessToken(sa);
+    if (!token) return null;
     const projectId = String(env && env.FIREBASE_PROJECT_ID || sa.project_id || DEFAULT_PROJECT_ID).trim();
-    const accessTk = await getGoogleAdminAccessToken(sa);
-    if (!accessTk) return null;
-    const url = "https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/accounts:lookup";
-    const resp = await fetch(url, {
+    const resp = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/accounts:lookup", {
       method: "POST",
-      headers: { Authorization: "Bearer " + accessTk, "Content-Type": "application/json" },
-      body: JSON.stringify({ email: [String(email).trim().toLowerCase()] })
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ email: [String(email || "").trim().toLowerCase()] })
     });
     if (!resp.ok) return null;
     const data = await resp.json().catch(() => ({}));
-    const u = Array.isArray(data && data.users) && data.users[0] ? data.users[0] : null;
-    return u && u.localId ? { uid: String(u.localId), email: String(u.email || email).toLowerCase() } : null;
+    const user = Array.isArray(data && data.users) ? data.users[0] : null;
+    if (user && user.localId) {
+      return { uid: String(user.localId), email: String(user.email || email).toLowerCase() };
+    }
   } catch (e) {
-    return null;
   }
+  return null;
 }
 __name(lookupFirebaseUserByEmailAdmin, "lookupFirebaseUserByEmailAdmin");
 __name2(lookupFirebaseUserByEmailAdmin, "lookupFirebaseUserByEmailAdmin");
 
 async function updateFirebaseUserPasswordAdmin(env, sa, uid, newPassword) {
-  const pw = String(newPassword || "").trim();
-  if (!uid || pw.length < 6) return false;
   try {
+    const token = await getGoogleAdminAccessToken(sa);
+    if (!token || !uid || String(newPassword || "").length < 6) return false;
     const projectId = String(env && env.FIREBASE_PROJECT_ID || sa.project_id || DEFAULT_PROJECT_ID).trim();
-    const accessTk = await getGoogleAdminAccessToken(sa);
-    if (!accessTk) return false;
-    const url = "https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/accounts:update";
-    const resp = await fetch(url, {
+    const resp = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/accounts:update", {
       method: "POST",
-      headers: { Authorization: "Bearer " + accessTk, "Content-Type": "application/json" },
-      body: JSON.stringify({ localId: String(uid), password: pw })
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ localId: String(uid), password: String(newPassword) })
     });
-    return resp.ok;
+    return Boolean(resp && resp.ok);
   } catch (e) {
-    return false;
   }
+  return false;
 }
 __name(updateFirebaseUserPasswordAdmin, "updateFirebaseUserPasswordAdmin");
 __name2(updateFirebaseUserPasswordAdmin, "updateFirebaseUserPasswordAdmin");
 
 async function fetchPublicDirectoryDoc(env, colName, docId) {
   const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
-  const fbKey = await resolveEnvString(env && env.FIREBASE_API_KEY);
-  const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + ALLOWED_PUBLIC_PREFIX + encodeURIComponent(colName) + "/" + encodeURIComponent(docId) + (fbKey && fbKey.trim() ? "?key=" + encodeURIComponent(fbKey.trim()) : "");
-  const resp = await fetch(fsUrl, { method: "GET", cf: { cacheTtl: 0, cacheEverything: false } });
+  const fbKey = String(await resolveEnvString(env && env.FIREBASE_API_KEY) || "").trim();
+  const fsUrl = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/databases/(default)/documents/" + ALLOWED_PUBLIC_PREFIX + encodeURIComponent(colName) + "/" + encodeURIComponent(docId) + (fbKey ? "?key=" + encodeURIComponent(fbKey) : "");
+  const resp = await fetch(fsUrl, {
+    method: "GET",
+    headers: { "Cache-Control": "no-cache" },
+    cf: { cacheTtl: 0, cacheEverything: false }
+  });
   if (!resp.ok) return null;
-  return decodeFsDoc(await resp.json().catch(() => null));
+  return decodeFsDoc(await resp.json());
 }
 __name(fetchPublicDirectoryDoc, "fetchPublicDirectoryDoc");
 __name2(fetchPublicDirectoryDoc, "fetchPublicDirectoryDoc");
 
-// ==================== DUAL OTP PROVIDERS (STRICT INDIAN SMS ONLY — ZERO VOICE CALL) ====================
+// ==================== DUAL OTP PROVIDERS (STRICT INDIAN TEXT SMS ONLY — ZERO VOICE CALL) ====================
+function isTwoFactorNonDltVoiceRiskTemplate(tplName) {
+  const s = String(tplName || "").trim();
+  if (!s) return true;
+  // 2Factor.in automatically triggers a Voice Phone Call on default/autogen templates when DLT is not mapped!
+  return /^(?:otp1|autogen|autogen2|autogen3|voice|default|test)$/i.test(s);
+}
+__name(isTwoFactorNonDltVoiceRiskTemplate, "isTwoFactorNonDltVoiceRiskTemplate");
+__name2(isTwoFactorNonDltVoiceRiskTemplate, "isTwoFactorNonDltVoiceRiskTemplate");
+
 async function sendIndianSmsOtp(env, phone10, otp) {
   let lastProviderErr = "";
   let anyProviderConfigured = false;
+  let blockedVoiceRiskOn2Factor = false;
 
-  // Provider 1: 2Factor.in — STRICT SMS TEMPLATE ONLY (NEVER calls voice-call endpoint!)
-  const twoFactorKey = (await resolveEnvString(env && env.SMS_2FACTOR_API_KEY)) ||
-    (await resolveEnvString(env && env.TWOFACTOR_API_KEY));
-  if (twoFactorKey && twoFactorKey.trim()) {
-    anyProviderConfigured = true;
-    const tpl = await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE);
-    const cleanKey = encodeURIComponent(twoFactorKey.trim());
-    const tplName = encodeURIComponent(tpl && tpl.trim() ? tpl.trim() : "OTP1");
-    // ONLY SMS template URLs — template-less voice-call fallback is permanently removed!
-    const candidates = [
-      "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/" + tplName,
-      "https://2factor.in/API/V1/" + cleanKey + "/SMS/91" + phone10 + "/" + otp + "/" + tplName
-    ];
-    for (let i = 0; i < candidates.length; i++) {
-      const r = await fetch(candidates[i], { method: "GET" });
-      const j = await r.json().catch(() => ({}));
-      if (r.ok && String(j.Status || "").toLowerCase() === "success") {
-        return {
-          ok: true,
-          provider: "2Factor-SMS",
-          sessionId: String(j.Details || ""),
-          viaVoiceFallback: false
-        };
-      }
-      lastProviderErr = "2Factor SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.Details || ("HTTP " + r.status));
-      if (/invalid\s*api\s*key|insufficient|balance|unauthorized/i.test(lastProviderErr)) break;
-    }
-  }
-
-  // Provider 2: Fast2SMS (Pure SMS OTP Route)
+  // Provider 1 (PURE TEXT SMS — ZERO CALL CAPABILITY): Fast2SMS (DLT / OTP / Quick SMS non-DLT route)
   const fast2smsKey = await resolveEnvString(env && env.FAST2SMS_API_KEY);
   if (fast2smsKey && fast2smsKey.trim()) {
     anyProviderConfigured = true;
-    const r = await fetch("https://www.fast2sms.com/dev/bulkV2", {
-      method: "POST",
-      headers: { authorization: fast2smsKey.trim(), "Content-Type": "application/json" },
-      body: JSON.stringify({ route: "otp", variables_values: otp, numbers: phone10 })
-    });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok && j.return === true) return { ok: true, provider: "Fast2SMS", viaVoiceFallback: false };
-    lastProviderErr = "Fast2SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status);
+    const fRoutePref = String((await resolveEnvString(env && env.FAST2SMS_ROUTE)) || "").trim().toLowerCase();
+    const fSenderId = String((await resolveEnvString(env && env.FAST2SMS_DLT_SENDER_ID)) || "").trim();
+    const fTplId = String((await resolveEnvString(env && env.FAST2SMS_DLT_TEMPLATE_ID)) || "").trim();
+
+    const fPayloads = [];
+    if (fSenderId && fTplId) {
+      fPayloads.push({
+        tag: "Fast2SMS-DLT",
+        body: { route: "dlt", sender_id: fSenderId, message: fTplId, variables_values: otp, numbers: phone10 }
+      });
+    } else if (fRoutePref === "q" || fRoutePref === "quick") {
+      fPayloads.push({
+        tag: "Fast2SMS-QuickSMS",
+        body: {
+          route: "q",
+          message: "Your Unlimited Gyan verification OTP is " + otp + ". Valid for 10 minutes. Do not share this code.",
+          numbers: phone10
+        }
+      });
+    } else {
+      fPayloads.push({
+        tag: "Fast2SMS-OTP",
+        body: { route: "otp", variables_values: otp, numbers: phone10 }
+      });
+      if (fRoutePref !== "otp") {
+        fPayloads.push({
+          tag: "Fast2SMS-QuickSMS",
+          body: {
+            route: "q",
+            message: "Your Unlimited Gyan verification OTP is " + otp + ". Valid for 10 minutes. Do not share this code.",
+            numbers: phone10
+          }
+        });
+      }
+    }
+
+    for (let fi = 0; fi < fPayloads.length; fi++) {
+      const r = await fetch("https://www.fast2sms.com/dev/bulkV2", {
+        method: "POST",
+        headers: { authorization: fast2smsKey.trim(), "Content-Type": "application/json" },
+        body: JSON.stringify(fPayloads[fi].body)
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.return === true) {
+        return { ok: true, provider: fPayloads[fi].tag, deliveryMode: "sms", viaVoiceFallback: false };
+      }
+      lastProviderErr = fPayloads[fi].tag + " \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status);
+    }
   }
 
-  // Provider 3: MSG91 (Pure SMS OTP)
+  // Provider 2 (PURE TEXT SMS — ZERO CALL): MSG91 DLT SMS OTP
   const msg91Key = await resolveEnvString(env && env.MSG91_AUTH_KEY);
   const msg91Tpl = await resolveEnvString(env && env.MSG91_TEMPLATE_ID);
   if (msg91Key && msg91Key.trim() && msg91Tpl && msg91Tpl.trim()) {
@@ -569,15 +602,54 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     const url = "https://control.msg91.com/api/v5/otp?template_id=" + encodeURIComponent(msg91Tpl.trim()) + "&mobile=91" + phone10 + "&otp=" + otp;
     const r = await fetch(url, { method: "POST", headers: { authkey: msg91Key.trim(), "Content-Type": "application/json" } });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && String(j.type || "").toLowerCase() === "success") return { ok: true, provider: "MSG91-SMS", viaVoiceFallback: false };
+    if (r.ok && String(j.type || "").toLowerCase() === "success") {
+      return { ok: true, provider: "MSG91-SMS", deliveryMode: "sms", viaVoiceFallback: false };
+    }
     lastProviderErr = "MSG91 \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.message || "HTTP " + r.status);
+  }
+
+  // Provider 3: 2Factor.in — STRICT DLT-APPROVED CUSTOM SMS TEMPLATE ONLY!
+  // HARD-BLOCKS default/empty/OTP1/AUTOGEN so 2Factor can NEVER place an automated Voice Phone Call!
+  const twoFactorKey = (await resolveEnvString(env && env.SMS_2FACTOR_API_KEY)) ||
+    (await resolveEnvString(env && env.TWOFACTOR_API_KEY));
+  if (twoFactorKey && twoFactorKey.trim()) {
+    anyProviderConfigured = true;
+    const rawTpl = String((await resolveEnvString(env && env.SMS_2FACTOR_TEMPLATE)) || "").trim();
+    if (isTwoFactorNonDltVoiceRiskTemplate(rawTpl)) {
+      blockedVoiceRiskOn2Factor = true;
+      lastProviderErr = "\uD83D\uDEAB \u092B\u093C\u094B\u0928 \u0915\u0949\u0932 \u0930\u094B\u0915\u0940 \u0917\u0908! 2Factor.in \u092C\u093F\u0928\u093E Approved DLT SMS Template \u0915\u0947 \u092B\u093C\u094B\u0928 \u0915\u0949\u0932 (Voice OTP) \u0932\u0917\u093E \u0926\u0947\u0924\u093E \u0939\u0948\u0964 \u0915\u0947\u0935\u0932 Text SMS OTP \u0915\u0947 \u0932\u093F\u090F Cloudflare Secrets \u092E\u0947\u0902 FAST2SMS_API_KEY (+ FAST2SMS_ROUTE=q) \u091C\u094B\u0921\u093C\u0947\u0902 \u092F\u093E 2Factor \u0915\u093E DLT-Approved Template \u0928\u093E\u092E SMS_2FACTOR_TEMPLATE \u092E\u0947\u0902 \u0921\u093E\u0932\u0947\u0902\u0964";
+    } else {
+      const cleanKey = encodeURIComponent(twoFactorKey.trim());
+      const tplName = encodeURIComponent(rawTpl);
+      const candidates = [
+        "https://2factor.in/API/V1/" + cleanKey + "/SMS/+91" + phone10 + "/" + otp + "/" + tplName,
+        "https://2factor.in/API/V1/" + cleanKey + "/SMS/91" + phone10 + "/" + otp + "/" + tplName
+      ];
+      for (let i = 0; i < candidates.length; i++) {
+        const r = await fetch(candidates[i], { method: "GET" });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && String(j.Status || "").toLowerCase() === "success") {
+          return {
+            ok: true,
+            provider: "2Factor-DLT-SMS",
+            deliveryMode: "sms",
+            sessionId: String(j.Details || ""),
+            viaVoiceFallback: false
+          };
+        }
+        lastProviderErr = "2Factor SMS \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j.Details || ("HTTP " + r.status));
+        if (/invalid\s*api\s*key|insufficient|balance|unauthorized/i.test(lastProviderErr)) break;
+      }
+    }
   }
 
   if (anyProviderConfigured) {
     return {
       ok: false,
+      voiceCallBlocked: blockedVoiceRiskOn2Factor,
+      smsDltRequired: blockedVoiceRiskOn2Factor,
       viaVoiceFallback: false,
-      error: lastProviderErr + " (\u0938\u0941\u0928\u093F\u0936\u094D\u091A\u093F\u0924 \u0915\u0930\u0947\u0902 \u0915\u093F SMS_2FACTOR_TEMPLATE \u092E\u0947\u0902 Approved SMS Template \u0914\u0930 SMS Balance \u0909\u092A\u0932\u092C\u094D\u0927 \u0939\u0948)"
+      error: lastProviderErr
     };
   }
 
@@ -585,7 +657,7 @@ async function sendIndianSmsOtp(env, phone10, otp) {
     ok: false,
     smsNotConfigured: true,
     viaVoiceFallback: false,
-    error: "Mobile SMS \u0917\u0947\u091F\u0935\u0947 \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948: Cloudflare Secrets \u092E\u0947\u0902 SMS_2FACTOR_API_KEY (+ SMS_2FACTOR_TEMPLATE) \u092F\u093E FAST2SMS_API_KEY \u091C\u094B\u0921\u093C\u0947\u0902\u0964"
+    error: "Mobile Text SMS \u0917\u0947\u091F\u0935\u0947 \u0938\u0947\u091F \u0928\u0939\u0940\u0902 \u0939\u0948: Cloudflare Secrets \u092E\u0947\u0902 FAST2SMS_API_KEY (+ FAST2SMS_ROUTE=q) \u092F\u093E 2Factor DLT Template \u091C\u094B\u0921\u093C\u0947\u0902\u0964"
   };
 }
 __name(sendIndianSmsOtp, "sendIndianSmsOtp");
@@ -710,8 +782,14 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
     const smsResV = await sendIndianSmsOtp(env, phone10, otpV).catch((e) => ({ ok: false, error: String(e) }));
     if (!smsResV.ok) {
       return jsonResp(
-        { ok: false, smsNotConfigured: !!smsResV.smsNotConfigured, error: smsResV.error || "SMS OTP \u0928\u0939\u0940\u0902 \u092D\u0947\u091C\u093E \u091C\u093E \u0938\u0915\u093E\u0964" },
-        smsResV.smsNotConfigured ? 503 : 502,
+        {
+          ok: false,
+          voiceCallBlocked: !!smsResV.voiceCallBlocked,
+          smsDltRequired: !!smsResV.smsDltRequired,
+          smsNotConfigured: !!smsResV.smsNotConfigured,
+          error: smsResV.error || "SMS OTP \u0928\u0939\u0940\u0902 \u092D\u0947\u091C\u093E \u091C\u093E \u0938\u0915\u093E\u0964"
+        },
+        smsResV.voiceCallBlocked ? 412 : (smsResV.smsNotConfigured ? 503 : 502),
         corsHeaders
       );
     }
@@ -2989,6 +3067,163 @@ ${cleanSolEn}` : cleanSolHi || cleanSolEn || __ugFixHindi(__ugCleanReadableMath(
 __name(handlePdfExtractorRoutes, "handlePdfExtractorRoutes");
 __name2(handlePdfExtractorRoutes, "handlePdfExtractorRoutes");
 
+// ==================== PERMANENT OFFICIAL UNLIMITED GYAN LOGO SERVING (/official-logo) ====================
+function decodeDataUriToBinary(dataUri) {
+  const m = String(dataUri || "").trim().match(/^data:(image\/(?:png|jpeg|jpg|webp|gif|x-icon));base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!m) return null;
+  const mime = m[1].toLowerCase() === "image/jpg" ? "image/jpeg" : m[1].toLowerCase();
+  const b64 = m[2].replace(/\s+/g, "");
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { mime, bytes };
+}
+__name(decodeDataUriToBinary, "decodeDataUriToBinary");
+__name2(decodeDataUriToBinary, "decodeDataUriToBinary");
+
+async function fetchExternalImageAsBinary(imgUrl) {
+  if (!imgUrl || !/^https?:\/\//i.test(imgUrl)) return null;
+  const r = await fetch(imgUrl, { method: "GET", cf: { cacheTtl: 86400, cacheEverything: true } }).catch(() => null);
+  if (!r || !r.ok) return null;
+  const ct = String(r.headers.get("Content-Type") || "").toLowerCase();
+  if (!ct.startsWith("image/") || ct.includes("svg")) return null;
+  const buf = await r.arrayBuffer();
+  if (!buf || buf.byteLength < 200) return null;
+  return { mime: ct.split(";")[0].trim(), bytes: new Uint8Array(buf) };
+}
+__name(fetchExternalImageAsBinary, "fetchExternalImageAsBinary");
+__name2(fetchExternalImageAsBinary, "fetchExternalImageAsBinary");
+
+function extractOfficialLogoSourceFromBundleRaw(rawBundleStr) {
+  const txt = String(rawBundleStr || "").replace(/\\\//g, "/");
+  if (!txt) return "";
+
+  // 1. Prefer raster base64 data:image/(png|jpeg|webp) near brand/logo keywords
+  const dataRe = /data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]{1200,}/gi;
+  let bestData = "";
+  let bestDataScore = -1;
+  let dm;
+  while ((dm = dataRe.exec(txt)) !== null) {
+    const val = dm[0];
+    if (val.length > 650000) continue;
+    const around = txt.slice(Math.max(0, dm.index - 260), Math.min(txt.length, dm.index + 260)).toLowerCase();
+    let score = 10;
+    if (/unlimited|gyan|brand|logo|emblem|aside|sidebar|header/.test(around)) score += 60;
+    if (/qr|upi|paytm|gpay|banner|sample|question/.test(around)) score -= 40;
+    if (score > bestDataScore) {
+      bestDataScore = score;
+      bestData = val;
+    }
+  }
+  if (bestData) return bestData;
+
+  // 2. Otherwise search for official HTTPS raster image URLs in bundle
+  const urlRe = /https:\/\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+/g;
+  let bestUrl = "";
+  let bestUrlScore = -1;
+  let um;
+  while ((um = urlRe.exec(txt)) !== null) {
+    const u = um[0].replace(/["'\\),;]+$/g, "");
+    if (!/(?:\.(?:png|jpe?g|webp)(?:\?|$)|firebasestorage\.googleapis\.com|i\.ibb\.co|postimg\.cc|imgur\.com|lh3\.googleusercontent\.com|raw\.githubusercontent\.com)/i.test(u)) continue;
+    if (/\.svg(?:\?|$)|cdnjs|jsdelivr|unpkg|fonts\.gstatic|razorpay/i.test(u)) continue;
+    const around = txt.slice(Math.max(0, um.index - 260), Math.min(txt.length, um.index + 260)).toLowerCase();
+    let score = 10;
+    if (/unlimited|gyan|logo|brand|emblem|aside|sidebar/.test(around + " " + u.toLowerCase())) score += 80;
+    if (/qr|upi|sample|banner/.test(around + " " + u.toLowerCase())) score -= 40;
+    if (score > bestUrlScore) {
+      bestUrlScore = score;
+      bestUrl = u;
+    }
+  }
+  return bestUrl;
+}
+__name(extractOfficialLogoSourceFromBundleRaw, "extractOfficialLogoSourceFromBundleRaw");
+__name2(extractOfficialLogoSourceFromBundleRaw, "extractOfficialLogoSourceFromBundleRaw");
+
+async function handleOfficialBrandLogo(request, env, ctx, url, corsHeaders) {
+  const bypass = url.searchParams.has("fresh") || url.searchParams.has("nocache");
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKey = new Request("https://ug-edge-cache.internal/official-logo-v1", { method: "GET" });
+
+  if (!bypass && cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const h = new Headers(hit.headers);
+        Object.keys(corsHeaders).forEach((k) => h.set(k, corsHeaders[k]));
+        h.set("X-UG-Edge-Cache", "HIT");
+        return new Response(hit.body, { status: hit.status, headers: h });
+      }
+    } catch (e) {}
+  }
+
+  function makeLogoResp(bytes, mime, sourceTag) {
+    const resp = new Response(bytes, {
+      status: 200,
+      headers: Object.assign({}, corsHeaders, {
+        "Content-Type": mime || "image/png",
+        "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+        "X-UG-Logo-Source": sourceTag,
+        "X-UG-Edge-Cache": "MISS-STORED"
+      })
+    });
+    if (cache && ctx && typeof ctx.waitUntil === "function") {
+      try { ctx.waitUntil(cache.put(cacheKey, resp.clone())); } catch (e) {}
+    }
+    return resp;
+  }
+
+  // Tier 1: Direct official static image file in GitHub/Assets (/logo.png, /logo.webp, /logo.jpg)
+  if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
+    const assetCandidates = ["/logo.png", "/logo.webp", "/logo.jpg", "/unlimited-gyan-logo.png"];
+    for (let i = 0; i < assetCandidates.length; i++) {
+      try {
+        const aResp = await env.ASSETS.fetch(new Request(url.origin + assetCandidates[i], { method: "GET" }));
+        const ct = String(aResp.headers.get("Content-Type") || "").toLowerCase();
+        if (aResp.ok && ct.startsWith("image/") && !ct.includes("svg")) {
+          const ab = await aResp.arrayBuffer();
+          if (ab && ab.byteLength > 200) return makeLogoResp(new Uint8Array(ab), ct.split(";")[0].trim(), "assets:" + assetCandidates[i]);
+        }
+      } catch (eA) {}
+    }
+  }
+
+  // Tier 2: Official logo saved in Firestore public settings/brand_logo (auto-synced by Master)
+  try {
+    const brandDoc = await fetchPublicDirectoryDoc(env, "settings", "brand_logo");
+    const savedSrc = String(brandDoc && (brandDoc.logoSrc || brandDoc.logoUrl || brandDoc.dataUrl) || "").trim();
+    if (savedSrc) {
+      const bin = savedSrc.startsWith("data:image/") ? decodeDataUriToBinary(savedSrc) : await fetchExternalImageAsBinary(savedSrc);
+      if (bin && bin.bytes && bin.bytes.byteLength > 200) {
+        return makeLogoResp(bin.bytes, bin.mime, "firestore:settings/brand_logo");
+      }
+    }
+  } catch (eB) {}
+
+  // Tier 3: Automatic zero-config extraction directly from uploaded live Base Website (cloud_code_bundle)
+  try {
+    const manRes = await fetchBundleDocDirectNoCache(env, "manifest", null);
+    if (manRes.ok && manRes.data && Number(manRes.data.chunkCount) > 0) {
+      const cnt = Math.min(8, Number(manRes.data.chunkCount));
+      const jobs = [];
+      for (let i = 0; i < cnt; i++) jobs.push(fetchBundleDocDirectNoCache(env, "chunk_" + i, null));
+      const chunks = await Promise.all(jobs);
+      const joined = chunks.map((c) => (c && c.ok && c.data && typeof c.data.data === "string") ? c.data.data : "").join("");
+      const foundSrc = extractOfficialLogoSourceFromBundleRaw(joined);
+      if (foundSrc) {
+        const bin = foundSrc.startsWith("data:image/") ? decodeDataUriToBinary(foundSrc) : await fetchExternalImageAsBinary(foundSrc);
+        if (bin && bin.bytes && bin.bytes.byteLength > 200) {
+          return makeLogoResp(bin.bytes, bin.mime, "bundle-auto-extracted");
+        }
+      }
+    }
+  } catch (eC) {}
+
+  return new Response(null, { status: 404, headers: Object.assign({}, corsHeaders, { "Cache-Control": "no-store" }) });
+}
+__name(handleOfficialBrandLogo, "handleOfficialBrandLogo");
+__name2(handleOfficialBrandLogo, "handleOfficialBrandLogo");
+
 // ==================== WORKER MAIN FETCH HANDLER ====================
 var worker_default = {
   async fetch(request, env, ctx) {
@@ -3007,6 +3242,9 @@ var worker_default = {
       }
       const projectId = String(env && env.FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID).trim();
       if (request.method === "GET") {
+        if (pathname === "/official-logo" || pathname === "/favicon.ico") {
+          return await handleOfficialBrandLogo(request, env, ctx, url, corsHeaders);
+        }
         if (pathname.startsWith("/fs/")) return await handleEdgeFirestore(request, env, ctx, url, corsHeaders);
         if (pathname === "/auth/otp-diag" || pathname === "/api/auth/otp-diag") {
           const [sa, s2fA, s2fB, s2fTpl, sf2, brv, rsd, gas, fromEm] = await Promise.all([
@@ -3021,6 +3259,7 @@ var worker_default = {
             resolveEnvString(env && env.EMAIL_FROM)
           ]);
           const twoFactorKey = (s2fA || s2fB || "").trim();
+          const twoFactorCustomDltTpl = !isTwoFactorNonDltVoiceRiskTemplate(s2fTpl);
           let twoFactorBalance = null;
           if (twoFactorKey) {
             try {
@@ -3034,10 +3273,12 @@ var worker_default = {
             ok: true,
             workerVersion: WORKER_VERSION,
             firebaseServiceAccountReady: !!sa,
-            twoFactorConfigured: !!twoFactorKey,
-            twoFactorDltTemplateName: s2fTpl ? s2fTpl.trim() : "(NOT SET — using OTP1 fallback)",
-            twoFactorSmsBalanceCheck: twoFactorBalance,
+            voiceCallHardBlocked: true,
             fast2smsConfigured: !!(sf2 && sf2.trim()),
+            twoFactorConfigured: !!twoFactorKey,
+            twoFactorDltTemplateName: s2fTpl ? s2fTpl.trim() : "(NOT SET — Voice Call Blocked!)",
+            twoFactorSmsOnlySafe: twoFactorCustomDltTpl,
+            twoFactorSmsBalanceCheck: twoFactorBalance,
             emailOtpProvider: gas ? "Gmail-Relay" : rsd ? "Resend" : brv ? "Brevo" : "NOT_CONFIGURED",
             emailFromConfigured: !!(fromEm && fromEm.trim())
           }, 200, corsHeaders, { "Cache-Control": "no-store" });
@@ -3147,7 +3388,7 @@ var worker_default = {
           keyDead403Map.forEach((exp) => {
             if (exp > now) quarantined403++;
           });
-          const mobileProvider = s2f ? "2Factor.in" : sf2 ? "Fast2SMS" : sm9 ? "MSG91" : "NOT_CONFIGURED";
+          const mobileProvider = (sf2 && sf2.trim()) ? "Fast2SMS" : (sm9 && sm9.trim()) ? "MSG91" : (s2f && !isTwoFactorNonDltVoiceRiskTemplate(s2fTpl)) ? "2Factor-DLT-SMS" : (s2f ? "2Factor (Voice-Blocked: Set DLT Template or Fast2SMS)" : "NOT_CONFIGURED");
           const emailProvider = gasUrl ? "Gmail-Relay (Free)" : rsd ? "Resend" : brv ? "Brevo" : "NOT_CONFIGURED";
           return jsonResp(
             {
