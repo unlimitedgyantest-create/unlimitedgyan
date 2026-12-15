@@ -1,10 +1,10 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-// worker.js — Complete Production Edition (v7.3.7 — Zero Technical Error & Clean Student OTP)
+// worker.js — Complete Production Edition (v7.3.8 — Clean Sign-Up OTP & Zero Voice Call)
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var WORKER_VERSION = "7.3.7-permanent-clean-student-otp-no-voice-error";
+var WORKER_VERSION = "7.3.8-signup-sms-only-and-smart-email-otp";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -701,8 +701,7 @@ async function sendEmailOtpMessage(env, toEmail, otp) {
       })
     });
     if (rGas.ok) return { ok: true, provider: "Gmail-Relay" };
-    const errGas = await rGas.text().catch(() => "");
-    return { ok: false, error: "Gmail Relay \u0924\u094D\u0930\u0941\u091F\u093F (HTTP " + rGas.status + "): " + errGas.slice(0, 120) };
+    return { ok: false, error: "Email OTP \u092D\u0947\u091C\u0928\u0947 \u092E\u0947\u0902 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0924\u094D\u0930\u0941\u091F\u093F \u2014 \u0915\u0943\u092A\u092F\u093E \u0926\u094B\u092C\u093E\u0930\u093E \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" };
   }
 
   // Provider 2: Resend (3,000 Free Emails/Month)
@@ -715,7 +714,7 @@ async function sendEmailOtpMessage(env, toEmail, otp) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j && j.id) return { ok: true, provider: "Resend" };
-    return { ok: false, error: "Resend Email \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j && (j.message || j.name) || "HTTP " + r.status) };
+    return { ok: false, error: "Email OTP \u092D\u0947\u091C\u0928\u0947 \u092E\u0947\u0902 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0924\u094D\u0930\u0941\u091F\u093F \u2014 \u0915\u0943\u092A\u092F\u093E \u0926\u094B\u092C\u093E\u0930\u093E \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" };
   }
 
   // Provider 3: Brevo (300 Free Emails/Day)
@@ -734,15 +733,14 @@ async function sendEmailOtpMessage(env, toEmail, otp) {
         htmlContent: htmlBody
       })
     });
-    const j = await r.json().catch(() => ({}));
     if (r.ok) return { ok: true, provider: "Brevo" };
-    return { ok: false, error: "Brevo Email \u0924\u094D\u0930\u0941\u091F\u093F: " + String(j && j.message || "HTTP " + r.status) };
+    return { ok: false, error: "Email OTP \u092D\u0947\u091C\u0928\u0947 \u092E\u0947\u0902 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0924\u094D\u0930\u0941\u091F\u093F \u2014 \u0915\u0943\u092A\u092F\u093E \u0926\u094B\u092C\u093E\u0930\u093E \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" };
   }
 
   return {
     ok: false,
     emailOtpNotConfigured: true,
-    error: "Email OTP \u0938\u0947\u091F\u0905\u092A \u0905\u0927\u0942\u0930\u093E \u0939\u0948: Cloudflare Secrets \u092E\u0947\u0902 GMAIL_OTP_WEBHOOK_URL (Free), BREVO_API_KEY \u092F\u093E RESEND_API_KEY \u091C\u094B\u0921\u093C\u0947\u0902\u0964"
+    error: "OTP \u0938\u0947\u0935\u093E \u0905\u092D\u0940 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0930\u0942\u092A \u0938\u0947 \u0905\u0928\u0941\u092A\u0932\u092C\u094D\u0927 \u0939\u0948\u0964"
   };
 }
 __name(sendEmailOtpMessage, "sendEmailOtpMessage");
@@ -791,8 +789,8 @@ async function handleAuthSendOtp(env, reqBody, clientIp, corsHeaders) {
           needBackupEmail: !hasBackupEmail,
           voiceCallBlocked: !!smsResV.voiceCallBlocked,
           error: !hasBackupEmail
-            ? "\u0915\u0943\u092A\u092F\u093E \u0928\u0940\u091A\u0947 \u0905\u092A\u0928\u0940 \u0938\u0939\u0940 Email ID \u092D\u0940 \u092D\u0930\u0947\u0902 \u0914\u0930 \u0926\u094B\u092C\u093E\u0930\u093E OTP \u092C\u091F\u0928 \u0926\u092C\u093E\u090F\u0901 \u2014 6-\u0905\u0902\u0915 \u0915\u093E OTP \u0924\u0941\u0930\u0902\u0924 \u092D\u0947\u091C\u093E \u091C\u093E\u090F\u0917\u093E\u0964"
-            : (smsResV.error || "OTP \u092D\u0947\u091C\u0928\u0947 \u092E\u0947\u0902 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0924\u094D\u0930\u0941\u091F\u093F \u2014 \u0915\u0943\u092A\u092F\u093E \u0926\u094B\u092C\u093E\u0930\u093E \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964")
+            ? "\u0915\u0943\u092A\u092F\u093E \u090A\u092A\u0930 \u0905\u092A\u0928\u0940 \u0938\u0939\u0940 Email ID \u092D\u0940 \u092D\u0930\u0947\u0902 \u0914\u0930 \u0926\u094B\u092C\u093E\u0930\u093E 'SMS OTP' \u092C\u091F\u0928 \u0926\u092C\u093E\u090F\u0901 \u2014 6-\u0905\u0902\u0915 \u0915\u093E OTP \u0924\u0941\u0930\u0902\u0924 \u092D\u0947\u091C\u093E \u091C\u093E\u090F\u0917\u093E\u0964"
+            : (mailResV.error || smsResV.error || "OTP \u092D\u0947\u091C\u0928\u0947 \u092E\u0947\u0902 \u0905\u0938\u094D\u0925\u093E\u092F\u0940 \u0924\u094D\u0930\u0941\u091F\u093F \u2014 \u0915\u0943\u092A\u092F\u093E \u0926\u094B\u092C\u093E\u0930\u093E \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964")
         },
         !hasBackupEmail ? 400 : 503,
         corsHeaders
