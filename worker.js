@@ -4,7 +4,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 // worker.js — Complete Production Edition (v7.3.4 — 0 Syntax Errors)
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var WORKER_VERSION = "7.3.4-strict-sms-only-deploy-fix";
+var WORKER_VERSION = "7.3.6-permanent-clean-otp-zero-voice-complete";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -3589,51 +3589,62 @@ var worker_default = {
       if (!keyInfo.keys.length) return jsonResp({ error: "Cloudflare Worker Secrets \u092E\u0947\u0902 \u0915\u094B\u0908 Gemini API Key \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940!" }, 500, corsHeaders);
       const norm = normalizeGeminiRequest(url, reqBody);
       const pinHdr = request.headers.get("X-UG-Key-Index");
-      const pinnedKeyIdx = pinHdr !== null && /^\d+$/.test(pinHdr.trim()) ? parseInt(pinHdr.trim(), 10) : null;
-      const isGtUltra = request.headers.get("X-UG-GT-Ultra") === "1" || pathname === "/gt-ultra";
-      const isStudioPage = request.headers.get("X-UG-Studio-Page") === "1" || pathname === "/studio-page";
-      const isMicroShard = request.headers.get("X-UG-Micro-Shard") === "1" || pathname === "/micro-q";
-      let res;
-      if (isGtUltra) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 32e3, retryTimeoutMs: 38e3, maxAttempts: 10 });
-      } else if (isStudioPage) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 8192, firstTimeoutMs: 26e3, retryTimeoutMs: 32e3, maxAttempts: 10 });
-      } else if (isMicroShard) {
-        res = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedKeyIdx, { tokenCap: 2048, firstTimeoutMs: 12e3, retryTimeoutMs: 16e3, maxAttempts: 10 });
+      const pinnedIdx = pinHdr !== null && /^\d+$/.test(pinHdr.trim()) ? Number(pinHdr.trim()) : null;
+      const isStudioPage = pathname === "/studio-page" || request.headers.get("X-UG-Studio-Page") === "1";
+      const isMicroQ = pathname === "/micro-q" || request.headers.get("X-UG-Micro-Shard") === "1";
+      const isGtUltra = pathname === "/gt-ultra" || request.headers.get("X-UG-GT-Ultra") === "1";
+
+      let result;
+      if (isStudioPage || isMicroQ || isGtUltra) {
+        const tokenCap = isMicroQ ? 1024 : 8192;
+        result = await callGeminiPinned20Key(keyInfo.keys, norm.requestedModel, norm.payload, pinnedIdx, {
+          tokenCap,
+          firstTimeoutMs: isMicroQ ? 12e3 : 22e3,
+          retryTimeoutMs: 28e3,
+          maxAttempts: Math.min(10, Math.max(4, keyInfo.keys.length))
+        });
       } else {
-        res = await callGeminiUltraRace(keyInfo.keys, norm.requestedModel, norm.payload, norm.isStream, pinnedKeyIdx);
+        result = await callGeminiUltraRace(keyInfo.keys, norm.requestedModel, norm.payload, norm.isStream, pinnedIdx);
       }
-      if (res.ok) {
-        const respHeaders = new Headers(corsHeaders);
-        respHeaders.set(
-          "Content-Type",
-          res.response.headers.get("Content-Type") || (norm.isStream && !isGtUltra && !isStudioPage && !isMicroShard ? "text/event-stream; charset=utf-8" : "application/json; charset=utf-8")
+
+      if (!result || !result.ok) {
+        return jsonResp(
+          {
+            error: "AI Upstream Error",
+            status: result && result.lastStatus || 503,
+            modelTried: result && result.lastModelTried || norm.requestedModel || "",
+            attempts: result && result.attempts || 0,
+            detail: __ugRedactWorkerSecrets(result && result.lastErrText || "").slice(0, 320)
+          },
+          result && result.lastStatus || 503,
+          corsHeaders,
+          { "Cache-Control": "no-store" }
         );
-        respHeaders.set("Cache-Control", "no-store");
-        respHeaders.set("X-UG-Model-Used", res.modelId);
-        respHeaders.set("X-UG-Key-Slot", String(res.keySlot + 1) + "/" + String(res.totalKeys));
-        respHeaders.set("X-UG-Keys-Total", String(res.totalKeys));
-        respHeaders.set("X-UG-Latency-Ms", String(res.latencyMs));
-        respHeaders.set("X-UG-TTFB-Ms", String(res.ttfbMs || res.latencyMs));
-        if (isGtUltra) respHeaders.set("X-UG-GT-Ultra", "1");
-        if (isStudioPage) respHeaders.set("X-UG-Studio-Page", "1");
-        if (isMicroShard) respHeaders.set("X-UG-Micro-Shard", "1");
-        if (verifiedUser) respHeaders.set("X-UG-Auth", "Google-RS256-OK");
-        return new Response(res.response.body, { status: 200, headers: respHeaders });
       }
-      return new Response(
-        res.lastErrText || JSON.stringify({ error: "All 20 keys busy", lastModelTried: res.lastModelTried }),
-        {
-          status: res.lastStatus,
-          headers: Object.assign({}, corsHeaders, {
-            "Content-Type": "application/json; charset=utf-8",
-            "Retry-After": "6",
-            "X-UG-Last-Model": res.lastModelTried
-          })
-        }
-      );
+
+      const outHeaders = new Headers(result.response.headers);
+      Object.keys(corsHeaders).forEach((k) => outHeaders.set(k, corsHeaders[k]));
+      outHeaders.set("Cache-Control", "no-store");
+      outHeaders.set("X-UG-Model-Used", String(result.modelId || ""));
+      outHeaders.set("X-UG-Key-Slot", String((result.keySlot != null ? result.keySlot + 1 : 1) + "/" + (result.totalKeys || keyInfo.keys.length)));
+      outHeaders.set("X-UG-Keys-Total", String(result.totalKeys || keyInfo.keys.length));
+      outHeaders.set("X-UG-Latency-Ms", String(result.latencyMs || 0));
+      outHeaders.set("X-UG-TTFB-Ms", String(result.ttfbMs || 0));
+      if (isStudioPage) outHeaders.set("X-UG-Studio-Page", "1");
+      if (isMicroQ) outHeaders.set("X-UG-Micro-Shard", "1");
+      if (isGtUltra) outHeaders.set("X-UG-GT-Ultra", "1");
+
+      return new Response(result.response.body, {
+        status: result.response.status || 200,
+        headers: outHeaders
+      });
     } catch (err) {
-      return jsonResp({ error: "Fortress Worker v" + WORKER_VERSION + " Error: " + String(err && err.message ? err.message : err) }, 500, corsHeaders);
+      return jsonResp(
+        { ok: false, error: __ugRedactWorkerSecrets(err && err.message ? err.message : String(err)) },
+        500,
+        corsHeaders,
+        { "Cache-Control": "no-store" }
+      );
     }
   }
 };
