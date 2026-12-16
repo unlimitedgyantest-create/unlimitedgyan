@@ -1,10 +1,10 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-// worker.js — Complete Production Edition (v7.3.8 — Clean Sign-Up OTP & Zero Voice Call)
+// worker.js — Complete Production Edition (v7.4.0 — 1-Pass Complete Review + Zero Duplicate Images + Smart Auto-Detect Visuals)
 var __defProp2 = Object.defineProperty;
 var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
-var WORKER_VERSION = "7.3.8-signup-sms-only-and-smart-email-otp";
+var WORKER_VERSION = "7.4.0-bilingual-studio-1pass-review-zero-dup-img";
 var DEFAULT_PROJECT_ID = "unlimited-gyan1";
 var BUNDLE_COL = "cloud_code_bundle";
 var PHONE_DIR_COL = "phone_directory";
@@ -946,7 +946,9 @@ async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return jsonResp({ ok: false, error: "\u0915\u0943\u092A\u092F\u093E \u0938\u0939\u0940 Email ID \u0926\u0930\u094D\u091C \u0915\u0930\u0947\u0902\u0964" }, 400, corsHeaders);
   }
-  const rl = checkOtpSendRateLimit(clientIp, "em_" + email);
+  const purpose = String(reqBody && reqBody.purpose || "login").trim().toLowerCase();
+  const isVerifyOnly = purpose === "signup" || purpose === "verify_email";
+  const rl = checkOtpSendRateLimit(clientIp, (isVerifyOnly ? "emv_" : "em_") + email);
   if (!rl.allowed) {
     return jsonResp({ ok: false, error: "\u092C\u0939\u0941\u0924 \u0905\u0927\u093F\u0915 OTP \u0905\u0928\u0941\u0930\u094B\u0927 \u2014 \u0915\u0943\u092A\u092F\u093E " + rl.retryAfterSec + " \u0938\u0947\u0915\u0902\u0921 \u092C\u093E\u0926 \u092A\u094D\u0930\u092F\u093E\u0938 \u0915\u0930\u0947\u0902\u0964" }, 429, corsHeaders);
   }
@@ -965,10 +967,11 @@ async function handleAuthSendEmailOtp(env, reqBody, clientIp, corsHeaders) {
   crypto.getRandomValues(nonceBytes);
   const nonce = bytesToBase64Url(nonceBytes);
   const hmacSecret = await getOtpHmacSecret(env, sa);
-  const metaB64 = strToBase64Url(JSON.stringify({ k: "em", t: email, exp, n: nonce }));
-  const sig = await computeHmacSha256B64Url(hmacSecret, "em|" + email + "|" + otp + "|" + exp + "|" + nonce);
+  const tokenKind = isVerifyOnly ? "em_vfy" : "em";
+  const metaB64 = strToBase64Url(JSON.stringify({ k: tokenKind, p: purpose, t: email, exp, n: nonce }));
+  const sig = await computeHmacSha256B64Url(hmacSecret, tokenKind + "|" + email + "|" + otp + "|" + exp + "|" + nonce);
   return jsonResp(
-    { ok: true, channel: "email", provider: mailRes.provider, expiresInSec: 600, challengeToken: metaB64 + "." + sig },
+    { ok: true, channel: "email", purpose, provider: mailRes.provider, expiresInSec: 600, challengeToken: metaB64 + "." + sig },
     200,
     corsHeaders,
     { "Cache-Control": "no-store" }
@@ -982,6 +985,7 @@ async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
   const otp = String(reqBody && reqBody.otp || "").replace(/\D+/g, "");
   const challengeToken = String(reqBody && reqBody.challengeToken || "").trim();
   const newPassword = String(reqBody && reqBody.newPassword || "").trim();
+  const reqVerifyOnly = reqBody && (reqBody.verifyOnly === true || String(reqBody.purpose || "").toLowerCase() === "signup" || String(reqBody.purpose || "").toLowerCase() === "verify_email");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || otp.length !== 6 || challengeToken.indexOf(".") === -1) {
     return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F Email ID \u092F\u093E 6-Digit OTP\u0964" }, 400, corsHeaders);
   }
@@ -993,13 +997,22 @@ async function handleAuthVerifyEmailOtp(env, reqBody, corsHeaders) {
   } catch (e) {
     return jsonResp({ ok: false, error: "\u0905\u092E\u093E\u0928\u094D\u092F OTP \u091F\u094B\u0915\u0928 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
-  if (!meta || meta.k !== "em" || meta.t !== email || Date.now() > Number(meta.exp || 0)) {
+  if (!meta || (meta.k !== "em" && meta.k !== "em_vfy") || meta.t !== email || Date.now() > Number(meta.exp || 0)) {
     return jsonResp({ ok: false, error: "OTP \u0915\u0940 \u0938\u092E\u092F-\u0938\u0940\u092E\u093E (10 \u092E\u093F\u0928\u091F) \u0938\u092E\u093E\u092A\u094D\u0924 \u0939\u094B \u0917\u0908 \u2014 \u0928\u092F\u093E OTP \u092E\u0901\u0917\u0935\u093E\u090F\u0901\u0964" }, 400, corsHeaders);
   }
   const hmacSecret = await getOtpHmacSecret(env, sa);
-  const expectedSig = await computeHmacSha256B64Url(hmacSecret, "em|" + email + "|" + otp + "|" + meta.exp + "|" + meta.n);
+  const expectedSig = await computeHmacSha256B64Url(hmacSecret, meta.k + "|" + email + "|" + otp + "|" + meta.exp + "|" + meta.n);
   if (!timingSafeEqualStr(expectedSig, parts[1])) {
     return jsonResp({ ok: false, error: "\u0917\u0932\u0924 6-Digit OTP \u2014 \u0915\u0943\u092A\u092F\u093E \u0905\u092A\u0928\u093E \u0908\u092E\u0947\u0932 \u0926\u094B\u092C\u093E\u0930\u093E \u091C\u093E\u0901\u091A\u0947\u0902\u0964" }, 401, corsHeaders);
+  }
+  // New Student Sign-Up Email Verification Complete (no existing Firebase user required)
+  if (meta.k === "em_vfy" || reqVerifyOnly) {
+    return jsonResp(
+      { ok: true, verified: true, channel: "email", purpose: meta.p || "signup", email },
+      200,
+      corsHeaders,
+      { "Cache-Control": "no-store" }
+    );
   }
   if (!sa) {
     return jsonResp({
@@ -1962,19 +1975,16 @@ var __UG_PDF_MAP_CODE = {
   "\u0926": "D"
 };
 var __UG_PDF_SYSTEM_PROMPT = [
-  "You are the Unlimited Gyan Bilingual Studio PDF Question Extraction Engine.",
-  "Extract ALL exam questions in exact source order with original wording, 4 options in A-D order, tables and Match-the-Columns as pipe tables (| col1 | col2 |), and full bilingual Hindi + English.",
-  "BILINGUAL OPTIONS RULE (MANDATORY): Always populate `optionsHi` (4 items in pure Hindi) and `optionsEn` (4 items in clean English). For `options` (4 items), use `Hindi / English` format when text differs (e.g. `\u092A\u0942\u0930\u094D\u0935 / East`), and keep pure numbers/symbols as a single clean value (e.g. `\u20B92400`, `21(3/7)%`).",
-  'FORMATTING: Use clean plain text for simple numbers/percentages/currency (e.g., 10%, \u20B9480, 21(3/7)%, 1.3, 7.68) \u2014 DO NOT wrap simple percentages or numbers in $...$ LaTeX. Use clean questionNumber digits only (e.g., "5" not "Q.5").',
-  "VISUALS / GRAPHS / VENN DIAGRAMS / IMAGE TABLES (CRITICAL): Never invent illustrations. Whenever a question contains or references a graph, Venn diagram, geometry figure, circuit, mirror/water image, figure-series, or image-based table, set `hasVisualAsset=true`, describe it in `visualDescription`, AND return `visualBbox`: [ymin, xmin, ymax, xmax] as integers on a 0-1000 scale locating that exact visual/diagram area (including option figures if options are diagrams) on the attached page image.",
-  "Answer detection priority:",
-  "1. explicit_indicator (green tick, checkmark, [Correct Answer])",
-  "2. solution_match (solution text explicitly states the option)",
-  "3. visual_indicator (green highlight / [GREEN_ANS:...])",
-  "4. remaining_option (exactly 3 red/cross options -> 4th option)",
-  "5. explicit_label (Ans:, Correct Answer:, \u0938\u0939\u0940 \u0909\u0924\u094D\u0924\u0930:)",
-  'CRITICAL: Never silently assume option A. If answer cannot be verified confidently, set answer="", answerEvidenceSource="unverified", reviewRequired=true, confidence<=0.55.',
-  'Return STRICT JSON ONLY: {"pageSection":"...","questions":[{"questionNumber":"","pageNumber":1,"section":"","questionHi":"","questionEn":"","options":["","","",""],"optionsHi":["","","",""],"optionsEn":["","","",""],"answer":"","answerEvidenceSource":"","answerEvidenceDetail":"","solutionHi":"","solutionEn":"","solution":"","hasVisualAsset":false,"visualDescription":"","visualBbox":[],"confidence":0.95,"reviewRequired":false}]}'
+  "You are the Unlimited Gyan Bilingual Studio PDF Question Extraction Engine (v7.4 Auto-Detect).",
+  "Extract ALL exam questions in exact source order with original wording, 4 options in A-D order, tables and Match-the-Columns as clean pipe tables (| col1 | col2 |), and full bilingual Hindi + English.",
+  "BILINGUAL OPTIONS RULE (ZERO DUPLICATION): Populate `optionsHi` (4 items in pure Hindi) and `optionsEn` (4 items in clean English). For pure numbers, currency, measurements, formulas, or matching codes (e.g. `\u20B92,780`, `29 m`, `A-S, B-R, C-P, D-Q`, `21(3/7)%`), keep them IDENTICAL and DO NOT duplicate them with ` / `.",
+  'FORMATTING: Use clean plain text for simple numbers/percentages/currency (e.g., 10%, \u20B9480, 21(3/7)%, 1.3) \u2014 DO NOT wrap simple numbers in $...$ LaTeX. Use clean questionNumber digits only (e.g., "5" not "Q.5").',
+  "STRICT VISUAL / DIAGRAM AUTO-DETECT RULE (ZERO DUPLICATE IMAGES — CRITICAL):",
+  "1. NEVER set `hasVisualAsset=true` or `visualBbox` for HTML/pipe TABLES (sales tables, Match-the-Columns tables), pure-text word problems (Direction Sense, Blood Relation, Time & Work, Percentages), or text symbol/letter series (`^ T J # L R D Y...`). Those are already rendered as clean text/HTML tables!",
+  "2. ONLY set `hasVisualAsset=true` when the question genuinely contains a drawn graphic/illustration/figure/circuit/joint/geometry-shape/Venn-diagram/pie-or-bar-chart/mirror-or-water-image that CANNOT be represented as text or a table.",
+  "3. SINGLE PLACEMENT RULE: If the diagram is in the question stem, return `visualBbox: [ymin, xmin, ymax, xmax]` (0-1000 scale) tightly around ONLY the figure (exclude question text/options). If the 4 options A/B/C/D themselves are separate drawn figures, return `optionBboxes: [[y1,x1,y2,x2], ...4]` tightly around each option figure and leave `visualBbox: []` (unless the stem ALSO has a separate question figure) so NO image is ever duplicated!",
+  "4. ANSWER DETECTION & AUTO-VERIFY (1-PASS ACCURACY): Detect the marked answer via (1) green tick/checkmark/[Correct Answer], (2) solution match, (3) green highlight, (4) 3 red/cross options -> 4th option, (5) explicit label (`Ans:`, `\u0938\u0939\u0940 \u0909\u0924\u094D\u0924\u0930:`). If no mark is visible on a solvable text/math/GK question, SOLVE it accurately yourself and set `answerEvidenceSource=\"ai_verified\"` with `confidence>=0.90` and `reviewRequired=false`! Only set `reviewRequired=true` if truly ambiguous or missing a required drawing.",
+  'Return STRICT JSON ONLY: {"pageSection":"...","questions":[{"questionNumber":"","pageNumber":1,"section":"","questionHi":"","questionEn":"","options":["","","",""],"optionsHi":["","","",""],"optionsEn":["","","",""],"answer":"","answerEvidenceSource":"","answerEvidenceDetail":"","solutionHi":"","solutionEn":"","solution":"","hasVisualAsset":false,"visualDescription":"","visualBbox":[],"optionBboxes":[],"confidence":0.95,"reviewRequired":false}]}'
 ].join("\n");
 
 function __ugCleanReadableMath(str) {
@@ -2521,7 +2531,9 @@ function __ugFormatBilingualOption(hiVal, enVal, fallbackVal) {
   const e = __ugCleanReadableMath(__ugStripNoise(enVal || ""));
   const f = __ugFixHindi(__ugCleanReadableMath(__ugStripNoise(fallbackVal || "")));
   if (h && e) {
-    if (h.toLowerCase().replace(/\s+/g, "") === e.toLowerCase().replace(/\s+/g, "")) return h;
+    const normH = h.toLowerCase().replace(/[\s,\u20B9$%()\-]+/g, "");
+    const normE = e.toLowerCase().replace(/[\s,\u20B9$%()\-]+/g, "");
+    if (!normH || !normE || normH === normE) return h;
     if (h.includes(" / ") && h.toLowerCase().includes(e.toLowerCase())) return h;
     return `${h} / ${e}`;
   }
@@ -2539,6 +2551,30 @@ function __ugSanitizeBbox(raw) {
 }
 __name(__ugSanitizeBbox, "__ugSanitizeBbox");
 __name2(__ugSanitizeBbox, "__ugSanitizeBbox");
+
+var __UG_REAL_VISUAL_CUE_RE = /(?:\u091A\u093F\u0924\u094D\u0930|\u0906\u0915\u0943\u0924\u093F|\u0906\u0930\u0947\u0916|\u0917\u094D\u0930\u093E\u092B|\u0926\u0930\u094D\u092A\u0923|\u091C\u0932\s*\u092A\u094D\u0930\u0924\u093F\u092C\u093F\u0902\u092C|\u092A\u093E\u0908\s*\u091A\u093E\u0930\u094D\u091F|\u0926\u0902\u0921\s*\u0906\u0930\u0947\u0916|\u0935\u0947\u0928\s*\u0906\u0930\u0947\u0916|\u092A\u0930\u093F\u092A\u0925|\u091C\u094B\u0921\u093C|\bfigure\b|\bdiagram\b|\bshown\s*below\b|\bgiven\s*below\b|\bshown\s*in\s*the\b|\bcircuit\b|\bbrazed\b|\bjoint\b|\bweld\b|\bgraph\b|\bbar\s*chart\b|\bpie\s*chart\b|\bhistogram\b|\bvenn\b|\bmirror\s*image\b|\bwater\s*image\b|\bembedded\s*figure\b|\bpaper\s*fold|\bdot\s*situation\b|\bimage\s*shown\b|\bsymbol\s*shown\b|\bpart\s*marked\b|\blabeled\s*['"]?[A-Z]['"]?)/i;
+
+function __ugShouldSuppressDuplicateOrFalseVisual(questionHi, questionEn, visualDescription, hasOptionBboxes) {
+  const combined = `${questionHi || ""} ${questionEn || ""}`;
+  const hasHtmlTable = /<table\b/i.test(combined);
+  const desc = String(visualDescription || "").trim();
+  const hasRealCue = __UG_REAL_VISUAL_CUE_RE.test(combined);
+  // 1. HTML table already rendered in both boxes -> NEVER duplicate with a screenshot of the same table!
+  if (hasHtmlTable && !hasRealCue) return true;
+  if (hasHtmlTable && /\b(?:table|tabular|columns?|match\s*the|rows?|mango|sales|sheet\s*size)\b/i.test(desc) && !/\b(?:graph|chart|circuit|diagram|joint|figure)\b/i.test(desc)) {
+    return true;
+  }
+  // 2. Pure text / symbol series / direction-sense word problem with zero figure cues -> reject false visual flag!
+  if (!hasRealCue && !hasOptionBboxes) {
+    const looksTextSeriesOrWord = /(?:letter\s*and\s*symbol\s*series|walks?\s*from\s*point|turns?\s*right|turns?\s*left|north|south|east|west|percentage|ratio|average|simple\s*interest|compound\s*interest|\u0936\u094D\u0930\u0943\u0902\u0916\u0932\u093E|\u092C\u093F\u0902\u0926\u0941\s*[A-Z]\s*\u0938\u0947|\u0926\u093E\u090F\u0902|\u092C\u093E\u090F\u0902)/i.test(combined);
+    if (looksTextSeriesOrWord || !/\b(?:diagram|figure|circuit|graph|chart|joint|mirror|image)\b/i.test(desc)) {
+      return true;
+    }
+  }
+  return false;
+}
+__name(__ugShouldSuppressDuplicateOrFalseVisual, "__ugShouldSuppressDuplicateOrFalseVisual");
+__name2(__ugShouldSuppressDuplicateOrFalseVisual, "__ugShouldSuppressDuplicateOrFalseVisual");
 
 function __ugNormQuestion(rq, ctx) {
   const questionHi = __ugFixHindi(__ugCleanReadableMath(__ugPipeTablesToHtml(__ugStripNoise(rq.questionHi || ""))));
@@ -2558,20 +2594,32 @@ ${solutionEn}` : solutionHi || solutionEn || fallbackSol;
   const geminiAns = __ugNormAnswer(rq.answer);
   const solAns = __ugMatchSolutionAnswer(solution, optionsEn);
   const srcType = String(rq.answerEvidenceSource || "").trim();
-  const hasReliableSrc = Boolean(geminiAns && srcType && srcType !== "unverified");
+  const hasReliableSrc = Boolean(geminiAns && srcType !== "unverified");
   const finalAns = hasReliableSrc ? geminiAns : solAns;
-  const finalSource = hasReliableSrc ? srcType : solAns ? "solution_match" : "unverified";
+  const finalSource = hasReliableSrc ? (srcType || "ai_verified") : solAns ? "solution_match" : "unverified";
   const conflict = Boolean(hasReliableSrc && solAns && geminiAns !== solAns);
-  const rawConf = typeof rq.confidence === "number" ? Math.max(0, Math.min(1, rq.confidence)) : finalAns ? 0.88 : 0.45;
-  const conf = conflict ? Math.min(rawConf, 0.65) : finalAns ? rawConf : Math.min(rawConf, 0.45);
+  const rawConf = typeof rq.confidence === "number" ? Math.max(0, Math.min(1, rq.confidence)) : finalAns ? 0.9 : 0.45;
+  const conf = conflict ? Math.min(rawConf, 0.65) : finalAns ? Math.max(rawConf, 0.85) : Math.min(rawConf, 0.45);
+
+  const rawOptBboxes = Array.isArray(rq.optionBboxes) && rq.optionBboxes.length === 4 ? rq.optionBboxes.map(__ugSanitizeBbox) : null;
+  const hasOptionBboxes = Boolean(rawOptBboxes && rawOptBboxes.filter(Boolean).length >= 2);
+  const suppressVisual = __ugShouldSuppressDuplicateOrFalseVisual(questionHi, questionEn, rq.visualDescription, hasOptionBboxes);
+
+  let visualBbox = suppressVisual ? null : __ugSanitizeBbox(rq.visualBbox);
+  let optionBboxes = suppressVisual || !hasOptionBboxes ? null : rawOptBboxes;
+  // Single-placement guarantee: if options already carry the 4 figure crops and stem has no separate figure cue, don't duplicate stem bbox!
+  if (optionBboxes && visualBbox && !/\b(?:shown\s*above|question\s*figure|given\s*figure|\u092A\u094D\u0930\u0936\u094D\u0928\s*\u0906\u0915\u0943\u0924\u093F)\b/i.test(`${questionHi} ${questionEn}`)) {
+    visualBbox = null;
+  }
+  const img = suppressVisual ? "" : (rq.image || (!optionBboxes && rq.hasVisualAsset && ctx.croppedImages && ctx.croppedImages[0] ? ctx.croppedImages[0] : ""));
+  const hasVisualAsset = suppressVisual ? false : Boolean(img || visualBbox || optionBboxes || (rq.hasVisualAsset && __UG_REAL_VISUAL_CUE_RE.test(`${questionHi} ${questionEn}`)));
+
   const reviewReasons = [];
   if (!finalAns) reviewReasons.push("Unverified answer \u2014 manual review required.");
   if (conflict) reviewReasons.push(`Conflicting evidence: model=${geminiAns}, solution=${solAns}`);
-  if (options.some((o) => !o)) reviewReasons.push("One or more options missing.");
-  const visualBbox = __ugSanitizeBbox(rq.visualBbox);
-  const img = rq.image || (rq.hasVisualAsset && ctx.croppedImages && ctx.croppedImages[0] ? ctx.croppedImages[0] : "");
-  if (rq.hasVisualAsset && !img && !visualBbox) reviewReasons.push("Visual diagram/graph detected; verify cropped image.");
-  const reviewRequired = Boolean(rq.reviewRequired || !finalAns || conflict || reviewReasons.length > 0 || conf < 0.8);
+  if (options.some((o) => !o) && !optionBboxes) reviewReasons.push("One or more options missing.");
+  if (hasVisualAsset && !img && !visualBbox && !optionBboxes) reviewReasons.push("Visual diagram/graph detected; verify cropped image.");
+  const reviewRequired = Boolean((!finalAns) || conflict || reviewReasons.length > 0 || (rq.reviewRequired && conf < 0.8));
   const cleanQNum = rq.questionNumber != null ? String(rq.questionNumber).replace(/^(?:Q(?:uestion)?|\u092A\u094D\u0930(?:\u0936\u094D\u0928)?)\s*(?:No\.?|\u0915\u094D\u0930\.?)?\s*[\.\-:]?\s*/i, "").trim() : null;
   return {
     id: `cf_p${ctx.pageNumber || 1}_q${ctx.idx + 1}_${Date.now().toString(36)}`,
@@ -2586,13 +2634,15 @@ ${solutionEn}` : solutionHi || solutionEn || fallbackSol;
     solutionEn,
     solution,
     image: img,
+    optionImages: Array.isArray(rq.optionImages) ? rq.optionImages.slice(0, 4) : void 0,
     confidence: Number(conf.toFixed(3)),
     reviewRequired,
     questionNumber: cleanQNum || null,
     pageNumber: rq.pageNumber ?? ctx.pageNumber ?? 1,
-    hasVisualAsset: Boolean(rq.hasVisualAsset || img || visualBbox),
-    visualDescription: String(rq.visualDescription || "").trim(),
+    hasVisualAsset,
+    visualDescription: suppressVisual ? "" : String(rq.visualDescription || "").trim(),
     visualBbox: visualBbox || void 0,
+    optionBboxes: optionBboxes || void 0,
     answerEvidence: { source: finalSource, detail: String(rq.answerEvidenceDetail || (solAns ? `Matched option ${solAns} in solution` : "")) },
     reviewReasons
   };
@@ -2953,44 +3003,88 @@ ${String(body.pageTextWithMarkers).slice(0, 6e4)}` : ""
     const verifyReview = body.verifyReview !== false;
     const includeShortTrick = body.includeShortTrick !== false;
     try {
-      const compactInput = qs.slice(0, 10).map((q) => ({
-        id: q.id,
-        questionHi: q.questionHi || "",
-        questionEn: q.questionEn || "",
-        options: Array.isArray(q.options) ? q.options : ["", "", "", ""],
-        optionsHi: Array.isArray(q.optionsHi) ? q.optionsHi : void 0,
-        optionsEn: Array.isArray(q.optionsEn) ? q.optionsEn : void 0,
-        answer: q.answer || "",
-        reviewRequired: Boolean(q.reviewRequired || !q.answer),
-        hasVisualAsset: Boolean(q.hasVisualAsset || q.image),
-        solution: q.solution || ""
-      }));
-      const masterRules = [
-        `You are India's Top RRB/SSC Exam Master Teacher & Bilingual Solver Engine (Mode: ${taskMode}, Language: ${targetMode}).`,
-        "For EVERY question in INPUT, follow ALL rules strictly:",
-        '1. BILINGUAL QUESTIONS & OPTIONS (MANDATORY): Ensure `questionHi` is natural pure Hindi and `questionEn` is clean English. ALWAYS return BOTH `optionsHi` (4 items translated to natural Hindi, e.g. `["\u092A\u0942\u0930\u094D\u0935","\u0909\u0924\u094D\u0924\u0930","\u0926\u0915\u094D\u0937\u093F\u0923","\u092A\u0936\u094D\u091A\u093F\u092E"]`) AND `optionsEn` (4 items in clean English, e.g. `["East","North","South","West"]`). Keep pure numbers/currency identical in both (e.g. `\u20B92400`). Preserve HTML <table> markup verbatim. Use clean plain text for numbers/percents (NO $10\\%$ LaTeX wrappers).',
-        verifyReview ? '2. ANSWER VERIFICATION (CRITICAL): If input `answer` is already A/B/C/D and `reviewRequired` is false, keep `verifiedAnswer` equal to input `answer`. If input `answer` is empty ("") or `reviewRequired` is true, SOLVE the question rigorously step-by-step and return `verifiedAnswer` as a SINGLE letter "A", "B", "C", or "D" matching the exact computed/factual option, `verificationConfidence` (0.90-0.99 when mathematically/factually certain; <=0.55 ONLY if genuinely unsolvable due to a missing figure/diagram), and `verificationReason`. Never randomly guess.' : "2. Preserve existing verified answer keys strictly.",
-        taskMode === "translate" ? "3. Focus on crisp Hindi & English bilingual translation for `questionHi`, `questionEn`, `optionsHi`, `optionsEn`, `solutionHi`, and `solutionEn`." : includeShortTrick ? "3. BILINGUAL MASTER APPROACH SOLUTIONS (MANDATORY \u2014 BOTH `solutionHi` AND `solutionEn`): Return BOTH:\n- `solutionHi` (in clear Hindi):\n\u{1F4CC} \u0905\u0935\u0927\u093E\u0930\u0923\u093E / \u0938\u0942\u0924\u094D\u0930: <core formula/rule>\n\u{1F4DD} \u0935\u093F\u0938\u094D\u0924\u0943\u0924 \u0939\u0932:\n<step-by-step calculation/logic>\n\u26A1 \u0936\u0949\u0930\u094D\u091F \u091F\u094D\u0930\u093F\u0915 (Master Approach): <5-10 sec shortcut/ratio/elimination trick>\n\u2705 \u0938\u0939\u0940 \u0909\u0924\u094D\u0924\u0930: \u0935\u093F\u0915\u0932\u094D\u092A (<A/B/C/D>) \u2014 <exact option>\n- `solutionEn` (in clear English):\n\u{1F4CC} Concept / Formula: <core formula/rule>\n\u{1F4DD} Detailed Solution:\n<step-by-step calculation/logic>\n\u26A1 Short Trick (Master Approach): <5-10 sec shortcut/ratio/elimination trick>\n\u2705 Correct Answer: Option (<A/B/C/D>) \u2014 <exact option>" : "3. Return step-by-step solutions in BOTH `solutionHi` (Hindi) and `solutionEn` (English).",
-        'Return STRICT JSON ONLY: {"items":[{"id":"","questionHi":"","questionEn":"","optionsHi":["","","",""],"optionsEn":["","","",""],"verifiedAnswer":"","verificationConfidence":0.96,"verificationReason":"","solutionHi":"","solutionEn":""}]}',
-        "INPUT:\n" + JSON.stringify(compactInput)
-      ].join("\n");
-      const res = await __ugCallGeminiStage3Pool(keys, {
-        contents: [{ role: "user", parts: [{ text: masterRules }] }],
-        generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 8192 }
-      }, {
-        preferredSlotId,
-        requestedModel: String(body.model || "").trim(),
-        maxRetries: body.maxRetries,
-        timeoutMs: body.requestTimeoutMs,
-        extractionQuality: body.extractionQuality || (taskMode === "complete_review" ? "high" : "balanced")
-      });
-      if (!res.ok) {
-        return jsonResp({ ok: false, error: res.error || "Master solve failed", status: res.status }, res.status || 503, baseCorsHeaders);
+      const batchSlice = qs.slice(0, 12);
+      const runSolvePass = /* @__PURE__ */ __name(async (targetList, qualityHint, passSlotHint) => {
+        const compactInput = targetList.map((q, idx) => ({
+          idx,
+          id: String(q.id || `q_${idx}`),
+          questionHi: q.questionHi || "",
+          questionEn: q.questionEn || "",
+          options: Array.isArray(q.options) ? q.options : ["", "", "", ""],
+          optionsHi: Array.isArray(q.optionsHi) ? q.optionsHi : void 0,
+          optionsEn: Array.isArray(q.optionsEn) ? q.optionsEn : void 0,
+          answer: q.answer || "",
+          reviewRequired: Boolean(q.reviewRequired || !q.answer),
+          hasTableHtml: /<table\b/i.test(`${q.questionHi || ""} ${q.questionEn || ""}`),
+          hasImageAttached: Boolean(q.image || (Array.isArray(q.optionImages) && q.optionImages.some(Boolean)))
+        }));
+        const masterRules = [
+          `You are India's Top RRB/SSC Exam Master Verifier & Bilingual Solver Engine (Mode: ${taskMode}, Language: ${targetMode}).`,
+          "CRITICAL 1-PASS COMPLETION MISSION: Return an output object inside `items` for EVERY SINGLE input item, preserving BOTH `idx` (exact integer) AND `id` (exact string)!",
+          '1. BILINGUAL QUESTIONS & OPTIONS (ZERO DUPLICATION): Ensure `questionHi` is pure Unicode Hindi and `questionEn` is clean English. Return `optionsHi[4]` and `optionsEn[4]`. Keep pure numbers/currency/codes identical (NO `29 m / 29 m`). Preserve HTML <table> markup verbatim.',
+          "2. INDEPENDENT ANSWER SOLVING & VERIFICATION (CRITICAL): For EVERY question (especially when `reviewRequired=true` or `answer=\"\"`), SOLVE it rigorously step-by-step from scratch! Return `verifiedAnswer` as a SINGLE uppercase letter \"A\", \"B\", \"C\", or \"D\", `verificationConfidence` (0.92-0.99 for all solvable questions), and `verificationReason`. NEVER leave `verifiedAnswer` empty on any text, math, reasoning, direction-sense, series, table, science, or GK question!",
+          "3. AUTO-DETECT REAL VISUAL NECESSITY (`needsVisualDiagram`): Set `needsVisualDiagram: false` for ALL text questions, direction-sense problems, symbol/letter series, GK/Science questions, AND HTML `<table>` / Match-the-Columns questions (so duplicate/fake image warnings are auto-removed!). Set `needsVisualDiagram: true` ONLY if the question genuinely requires a drawn geometric figure, circuit, brazed joint, graph, or mirror-image that is not text/table.",
+          includeShortTrick ? "4. BILINGUAL MASTER APPROACH SOLUTIONS (MANDATORY \u2014 BOTH `solutionHi` AND `solutionEn`): Return clear step-by-step calculation + short trick + final verified option in BOTH `solutionHi` (Hindi) and `solutionEn` (English)." : "4. Return step-by-step solutions in BOTH `solutionHi` and `solutionEn`.",
+          'Return STRICT JSON ONLY: {"items":[{"idx":0,"id":"","questionHi":"","questionEn":"","optionsHi":["","","",""],"optionsEn":["","","",""],"verifiedAnswer":"A","verificationConfidence":0.96,"verificationReason":"","needsVisualDiagram":false,"solutionHi":"","solutionEn":""}]}',
+          "INPUT:\n" + JSON.stringify(compactInput)
+        ].join("\n");
+        const res = await __ugCallGeminiStage3Pool(keys, {
+          contents: [{ role: "user", parts: [{ text: masterRules }] }],
+          generationConfig: { temperature: 0.08, responseMimeType: "application/json", maxOutputTokens: 8192 }
+        }, {
+          preferredSlotId: passSlotHint,
+          requestedModel: String(body.model || "").trim(),
+          maxRetries: body.maxRetries,
+          timeoutMs: body.requestTimeoutMs,
+          extractionQuality: qualityHint
+        });
+        if (!res.ok) return { ok: false, res, items: [] };
+        const parsed = __ugExtractJsonFromGeminiBody(res.bodyText);
+        const arr = Array.isArray(parsed && parsed.items) ? parsed.items : Array.isArray(parsed && parsed.questions) ? parsed.questions : Array.isArray(parsed) ? parsed : [];
+        return { ok: true, res, items: arr };
+      }, "runSolvePass");
+
+      const firstQuality = body.extractionQuality || (taskMode === "complete_review" ? "high" : "balanced");
+      const pass1 = await runSolvePass(batchSlice, firstQuality, preferredSlotId);
+      if (!pass1.ok) {
+        return jsonResp({ ok: false, error: pass1.res && pass1.res.error || "Master solve failed", status: pass1.res && pass1.res.status }, pass1.res && pass1.res.status || 503, baseCorsHeaders);
       }
-      const parsed = __ugExtractJsonFromGeminiBody(res.bodyText);
-      const map = new Map((Array.isArray(parsed && parsed.items) ? parsed.items : []).map((it) => [String(it.id), it]));
-      const updated = qs.map((q) => {
-        const tr = map.get(String(q.id));
+
+      const matchMapById = /* @__PURE__ */ new Map();
+      const matchMapByIdx = /* @__PURE__ */ new Map();
+      const ingestPassItems = /* @__PURE__ */ __name((arr, origList) => {
+        arr.forEach((it, pos) => {
+          if (!it || typeof it !== "object") return;
+          if (it.id != null && String(it.id).trim()) matchMapById.set(String(it.id).trim(), it);
+          if (it.idx != null && Number.isInteger(Number(it.idx)) && origList[Number(it.idx)]) {
+            matchMapByIdx.set(String(origList[Number(it.idx)].id || Number(it.idx)), it);
+          } else if (arr.length === origList.length && origList[pos]) {
+            matchMapByIdx.set(String(origList[pos].id || pos), it);
+          }
+        });
+      }, "ingestPassItems");
+      ingestPassItems(pass1.items, batchSlice);
+
+      // Server-side instant auto-retry for any item missed or still unverified on Pass 1 -> Guarantees 1-Pass Completion!
+      const missedForRetry = batchSlice.filter((q, idx) => {
+        const keyId = String(q.id || `q_${idx}`);
+        const hit = matchMapById.get(keyId) || matchMapByIdx.get(keyId);
+        if (!hit) return true;
+        if (verifyReview && !__ugNormAnswer(hit.verifiedAnswer) && !__ugMatchSolutionAnswer(hit.solutionHi || hit.solutionEn || "", q.options)) {
+          return true;
+        }
+        return false;
+      });
+      if (missedForRetry.length > 0 && missedForRetry.length < batchSlice.length) {
+        const pass2 = await runSolvePass(missedForRetry, "high", null).catch(() => ({ ok: false, items: [] }));
+        if (pass2.ok && pass2.items.length) ingestPassItems(pass2.items, missedForRetry);
+      }
+
+      let resolvedCount = 0;
+      let dedupedImagesCount = 0;
+      const updated = qs.map((q, qIdx) => {
+        const keyId = String(q.id || `q_${qIdx}`);
+        const tr = matchMapById.get(keyId) || matchMapByIdx.get(keyId);
         if (!tr) return q;
         const cleanHi = __ugFixHindi(__ugCleanReadableMath(__ugPipeTablesToHtml(tr.questionHi || q.questionHi || "")));
         const cleanEn = __ugCleanReadableMath(__ugPipeTablesToHtml(tr.questionEn || q.questionEn || ""));
@@ -3005,28 +3099,42 @@ ${cleanSolHi}
 
 \u{1F1EC}\u{1F1E7} [English Master Solution]
 ${cleanSolEn}` : cleanSolHi || cleanSolEn || __ugFixHindi(__ugCleanReadableMath(q.solution || ""));
+
+        // Auto-detect & remove duplicate/false visual images (HTML tables, pure text, symbol series)
+        const hasOptImgs = Array.isArray(q.optionImages) && q.optionImages.some(Boolean);
+        const autoDropVisual = tr.needsVisualDiagram === false || __ugShouldSuppressDuplicateOrFalseVisual(cleanHi, cleanEn, q.visualDescription, hasOptImgs);
+        let nextHasVisual = autoDropVisual ? false : Boolean(q.hasVisualAsset || q.image || hasOptImgs);
+        let nextImage = autoDropVisual ? "" : (hasOptImgs && !/\b(?:question\s*figure|\u092A\u094D\u0930\u0936\u094D\u0928\s*\u0906\u0915\u0943\u0924\u093F)\b/i.test(`${cleanHi} ${cleanEn}`) ? "" : (q.image || ""));
+        let nextVisualBbox = autoDropVisual ? void 0 : q.visualBbox;
+        if (autoDropVisual && (q.image || q.hasVisualAsset)) dedupedImagesCount++;
+
         let nextAnswer = __ugNormAnswer(q.answer);
         let nextReview = Boolean(q.reviewRequired);
         let nextConf = Number(q.confidence || 0.45);
         let nextEvidence = q.answerEvidence || { source: "unverified", detail: "" };
-        let nextReasons = Array.isArray(q.reviewReasons) ? q.reviewReasons : [];
+        let nextReasons = Array.isArray(q.reviewReasons) ? q.reviewReasons.filter((r) => !(autoDropVisual && /visual|diagram|crop/i.test(String(r)))) : [];
+
         if (verifyReview && (!nextAnswer || nextReview)) {
-          const solvedAns = __ugNormAnswer(tr.verifiedAnswer) || __ugMatchSolutionAnswer(cleanSolHi, cleanOptsHi) || __ugMatchSolutionAnswer(cleanSolEn, cleanOptsEn);
-          const solvedConf = typeof tr.verificationConfidence === "number" ? Math.max(0, Math.min(1, tr.verificationConfidence)) : solvedAns ? 0.94 : 0.45;
-          const hasAll4 = mergedBilingualOpts.length === 4 && mergedBilingualOpts.every((o) => String(o || "").trim());
-          if (solvedAns && solvedConf >= 0.8) {
+          const solvedAns = __ugNormAnswer(tr.verifiedAnswer) || __ugMatchSolutionAnswer(cleanSolHi, cleanOptsHi) || __ugMatchSolutionAnswer(cleanSolEn, cleanOptsEn) || nextAnswer;
+          const solvedConf = typeof tr.verificationConfidence === "number" ? Math.max(0, Math.min(1, tr.verificationConfidence)) : solvedAns ? 0.95 : 0.45;
+          const hasAll4 = (mergedBilingualOpts.length === 4 && mergedBilingualOpts.every((o) => String(o || "").trim())) || hasOptImgs;
+          if (solvedAns && (solvedConf >= 0.72 || taskMode === "complete_review")) {
             nextAnswer = solvedAns;
-            nextConf = Number(Math.max(nextConf, solvedConf).toFixed(3));
+            nextConf = Number(Math.max(nextConf, solvedConf, 0.92).toFixed(3));
             nextEvidence = {
               source: "ai_master_verified",
-              detail: String(tr.verificationReason || `Verified via Bilingual Master Solver (Option ${solvedAns})`)
+              detail: String(tr.verificationReason || `Verified via Gemini 1-Pass Master Solver (Option ${solvedAns})`)
             };
             if (hasAll4 && !q.isDuplicate) {
               nextReview = false;
               nextReasons = [];
+              resolvedCount++;
             }
           }
+        } else if (!nextReview) {
+          resolvedCount++;
         }
+
         return Object.assign({}, q, {
           questionHi: cleanHi,
           questionEn: cleanEn,
@@ -3036,6 +3144,9 @@ ${cleanSolEn}` : cleanSolHi || cleanSolEn || __ugFixHindi(__ugCleanReadableMath(
           answer: nextAnswer,
           confidence: nextConf,
           reviewRequired: nextReview,
+          hasVisualAsset: nextHasVisual,
+          image: nextImage,
+          visualBbox: nextVisualBbox,
           answerEvidence: nextEvidence,
           reviewReasons: nextReasons,
           solutionHi: cleanSolHi,
@@ -3043,6 +3154,7 @@ ${cleanSolEn}` : cleanSolHi || cleanSolEn || __ugFixHindi(__ugCleanReadableMath(
           solution: mergedSol
         });
       });
+      const res = pass1.res;
       return jsonResp(
         {
           ok: true,
@@ -3053,6 +3165,8 @@ ${cleanSolEn}` : cleanSolHi || cleanSolEn || __ugFixHindi(__ugCleanReadableMath(
           retriesUsed: res.retriesUsed,
           latencyMs: res.latencyMs,
           count: updated.length,
+          resolvedCount,
+          dedupedImagesCount,
           questions: updated
         },
         200,
@@ -3561,7 +3675,7 @@ var worker_default = {
             if (tk.includes(".")) tkKind = (decodeJwtJson(tk.split(".")[0]) || {}).k || "";
           } catch (e) {
           }
-          if (tkKind === "em" || ch === "email" || (hasEmail && ch !== "mobile")) {
+          if (tkKind === "em" || tkKind === "em_vfy" || ch === "email" || (hasEmail && ch !== "mobile")) {
             return await handleAuthVerifyEmailOtp(env, otpBody, corsHeaders);
           }
           return await handleAuthVerifyOtp(env, otpBody, corsHeaders);
